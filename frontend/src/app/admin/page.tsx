@@ -66,15 +66,10 @@ export default function AdminOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-medium tracking-tight text-foreground">
-            Tổng quan vận hành CTV
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Số dư ví InfinityAPI, doanh thu bán lẻ, biên lợi nhuận gộp và danh sách đơn cần đối soát.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          Dữ liệu tổng hợp trực tiếp từ ví CTV InfinityAPI và sổ cái đơn hàng cửa hàng.
+        </p>
 
         <Button
           type="button"

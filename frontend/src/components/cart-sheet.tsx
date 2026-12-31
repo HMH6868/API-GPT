@@ -30,7 +30,7 @@ import {
 } from "@/lib/format";
 
 export function CartSheet() {
-  const { user, cart, cartOpen, setCartOpen, setCart } = useApp();
+  const { user, cart, cartOpen, setCartOpen, setCart, openAuthDialog } = useApp();
   const [busyId, setBusyId] = useState<string | null>(null);
 
   async function handleQtyChange(productId: string, nextQty: number, maxQty: number) {
@@ -106,13 +106,16 @@ export function CartSheet() {
               <p className="text-sm text-muted-foreground">
                 Giỏ hàng và lịch sử nhận khóa được gắn với tài khoản cá nhân để bảo vệ khóa API của bạn.
               </p>
-              <Link
-                href="/auth"
-                onClick={() => setCartOpen(false)}
-                className={cn(buttonVariants({ variant: "default" }), "h-10 px-4")}
+              <Button
+                type="button"
+                className="h-10 px-4"
+                onClick={() => {
+                  setCartOpen(false);
+                  openAuthDialog({ tab: "login" });
+                }}
               >
                 Đăng nhập ngay
-              </Link>
+              </Button>
             </div>
           ) : cart.items.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">

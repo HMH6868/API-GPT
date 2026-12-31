@@ -1655,3 +1655,293 @@ async fn test_17_cart_checkout_keys_unavailable_and_retry_cap() {
     assert_eq!(r4["order"]["last_error_reason"], "MAX_RETRIES_EXCEEDED");
     assert_eq!(h.mock.read().await.post_orders_calls.len(), calls_before_4);
 }
+
+// ============================================================================
+// Case 18: GET /api/me/keys & GET /api/me/dashboard (RBAC + 410 exclusion)
+// ============================================================================
+#[tokio::test]
+async fn test_18_me_keys_and_dashboard_rbac_and_410_exclusion() {
+    let h = TestHarness::new().await;
+
+    // Unauthenticated requests to all 4 new endpoints must return 401
+    for (method, path, body) in [
+        (Method::GET, "/api/me/keys", None),
+        (Method::GET, "/api/me/dashboard", None),
+        (
+            Method::PATCH,
+            "/api/auth/profile",
+            Some(json!({ "full_name": "Anon User" })),
+        ),
+        (
+            Method::POST,
+            "/api/auth/change-password",
+            Some(json!({ "current_password": "a", "new_password": "NewPassword123!" })),
+        ),
+    ] {
+        let (st, _, _) = h.send(method, path, None, body).await;
+        assert_eq!(st, StatusCode::UNAUTHORIZED, "unauth on {path}");
+    }
+
+    let (cust_a_id, cust_a_cookie) = h
+        .register("console-a@apigpt.local", "Password123!", "Khách Hàng A")
+        .await;
+    let (_, cust_b_cookie) = h
+        .register("console-b@apigpt.local", "Password123!", "Khách Hàng B")
+        .await;
+    let (_, admin_cookie) = h.login(DEMO_ADMIN_EMAIL, DEMO_ADMIN_PASSWORD).await;
+
+    // 1. Delivered order 1: 50M / 30d x 2 (330,000 VND, 100M tokens)
+    let ord1 = h.checkout_single(&cust_a_cookie, "pkg-gpt-50m-30d", 2).await;
+    let (st, _, _) = h
+        .send(
+            Method::POST,
+            &format!("/api/orders/{}/simulate-payment", ord1["order_code"].as_str().unwrap()),
+            Some(&cust_a_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+
+    // 2. Delivered order 2: 100M / 90d x 1 (350,000 VND, 100M tokens)
+    let ord2 = h.checkout_single(&cust_a_cookie, "pkg-gpt-100m-90d", 1).await;
+    let (st, _, _) = h
+        .send(
+            Method::POST,
+            &format!("/api/orders/{}/simulate-payment", ord2["order_code"].as_str().unwrap()),
+            Some(&cust_a_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+
+    // 3. Unpaid order (must not appear in /api/me/keys or delivered counts)
+    let _ord3_unpaid = h.checkout_single(&cust_a_cookie, "pkg-gpt-50m-30d", 1).await;
+
+    // 4. Paid order that hits HTTP 410 delivery halt (must be EXCLUDED from /api/me/keys & total_keys)
+    let ord4 = h.checkout_single(&cust_a_cookie, "pkg-gpt-50m-30d", 1).await;
+    let code4 = ord4["order_code"].as_str().unwrap().to_string();
+    let total4 = ord4["retail_total_vnd"].as_i64().unwrap();
+    h.mock
+        .write()
+        .await
+        .order_faults
+        .push_back(MockOrderFault::FailAfterDebit500);
+    let (_, _) = h
+        .send_signed_webhook(json!({
+            "order_code": code4,
+            "paid_amount_vnd": total4,
+            "buyer_user_id": cust_a_id,
+            "provider_tx_id": "tx-console-410"
+        }))
+        .await;
+    let req_id_410 = h
+        .mock
+        .read()
+        .await
+        .post_orders_calls
+        .last()
+        .unwrap()
+        .request_id
+        .clone();
+    h.mock.write().await.gone_orders.insert(req_id_410);
+    let (st, _, rec4) = h
+        .send(
+            Method::POST,
+            &format!("/api/admin/orders/{code4}/reconcile"),
+            Some(&admin_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(rec4["order"]["status"], "delivery_halted_gone");
+
+    // Verify GET /api/me/keys for Customer A
+    let (st, _, keys_a) = h
+        .send(Method::GET, "/api/me/keys", Some(&cust_a_cookie), None)
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(keys_a["gpt_base_url"], GPT_BASE_URL);
+    assert_eq!(keys_a["total"], 3);
+    let items_a = keys_a["items"].as_array().unwrap();
+    assert_eq!(items_a.len(), 3);
+    for item in items_a {
+        assert_eq!(item["status"], "active");
+        assert!(item["id"].is_string());
+        let raw = item["key_value"].as_str().unwrap();
+        let masked = item["masked_key"].as_str().unwrap();
+        let last4 = item["last4"].as_str().unwrap();
+        assert_eq!(last4.len(), 4);
+        assert!(raw.ends_with(last4));
+        assert!(masked.contains("..."));
+        assert!(masked.ends_with(last4));
+        assert_ne!(masked, raw);
+        assert_ne!(item["order_code"].as_str().unwrap(), code4);
+    }
+
+    // Customer B must NEVER see Customer A's keys
+    let (st, _, keys_b) = h
+        .send(Method::GET, "/api/me/keys", Some(&cust_b_cookie), None)
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(keys_b["total"], 0);
+    assert!(keys_b["items"].as_array().unwrap().is_empty());
+
+    // Verify GET /api/me/dashboard for Customer A
+    let (st, _, dash_a) = h
+        .send(Method::GET, "/api/me/dashboard", Some(&cust_a_cookie), None)
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(dash_a["stats"]["total_orders"], 4);
+    assert_eq!(dash_a["stats"]["delivered_orders"], 2);
+    assert_eq!(dash_a["stats"]["pending_orders"], 2);
+    assert_eq!(dash_a["stats"]["total_keys"], 3);
+    assert_eq!(dash_a["stats"]["total_millions_tokens"], 200);
+    assert_eq!(dash_a["stats"]["total_spent_vnd"], 330_000 + 350_000 + total4);
+
+    let daily = dash_a["daily_series"].as_array().unwrap();
+    assert_eq!(daily.len(), 7);
+    let today_pt = daily.last().unwrap();
+    assert_eq!(today_pt["orders_count"], 4);
+    assert_eq!(today_pt["keys_count"], 3);
+    assert_eq!(today_pt["millions_tokens"], 200);
+
+    let breakdown = dash_a["package_breakdown"].as_array().unwrap();
+    assert_eq!(breakdown.len(), 2);
+    assert_eq!(breakdown[0]["validity_days"], 30);
+    assert_eq!(breakdown[0]["label"], "30 ngày");
+    assert_eq!(breakdown[0]["keys_count"], 2);
+    assert_eq!(breakdown[0]["millions_tokens"], 100);
+    assert_eq!(breakdown[0]["spent_vnd"], 330_000);
+    assert_eq!(breakdown[1]["validity_days"], 90);
+    assert_eq!(breakdown[1]["label"], "90 ngày");
+    assert_eq!(breakdown[1]["keys_count"], 1);
+    assert_eq!(breakdown[1]["millions_tokens"], 100);
+    assert_eq!(breakdown[1]["spent_vnd"], 350_000);
+
+    let recent = dash_a["recent_orders"].as_array().unwrap();
+    assert_eq!(recent.len(), 4);
+    assert!(!dash_a.to_string().contains("wholesale_vnd"));
+
+    // Verify Customer B dashboard is completely isolated
+    let (st, _, dash_b) = h
+        .send(Method::GET, "/api/me/dashboard", Some(&cust_b_cookie), None)
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(dash_b["stats"]["total_orders"], 0);
+    assert_eq!(dash_b["stats"]["total_keys"], 0);
+    assert!(dash_b["recent_orders"].as_array().unwrap().is_empty());
+}
+
+// ============================================================================
+// Case 19: PATCH /api/auth/profile & POST /api/auth/change-password
+// ============================================================================
+#[tokio::test]
+async fn test_19_profile_update_and_change_password() {
+    let h = TestHarness::new().await;
+    let (_, cookie) = h
+        .register("profile@apigpt.local", "OldPassword123!", "Nguyễn Văn A")
+        .await;
+
+    // Invalid full_name (< 2 chars) -> 400 VALIDATION_ERROR
+    let (st, _, err) = h
+        .send(
+            Method::PATCH,
+            "/api/auth/profile",
+            Some(&cookie),
+            Some(json!({ "full_name": " A " })),
+        )
+        .await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    assert_eq!(err["error"]["reason"], "VALIDATION_ERROR");
+
+    // Invalid full_name (> 80 chars) -> 400 VALIDATION_ERROR
+    let (st, _, err) = h
+        .send(
+            Method::PATCH,
+            "/api/auth/profile",
+            Some(&cookie),
+            Some(json!({ "full_name": "X".repeat(81) })),
+        )
+        .await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    assert_eq!(err["error"]["reason"], "VALIDATION_ERROR");
+
+    // Valid profile update trims and persists
+    let (st, _, upd) = h
+        .send(
+            Method::PATCH,
+            "/api/auth/profile",
+            Some(&cookie),
+            Some(json!({ "full_name": "  Trần Minh Quân  " })),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(upd["user"]["full_name"], "Trần Minh Quân");
+
+    let (st, _, me) = h.send(Method::GET, "/api/auth/me", Some(&cookie), None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(me["user"]["full_name"], "Trần Minh Quân");
+
+    // Wrong current_password -> 400 INVALID_CREDENTIALS
+    let (st, _, err) = h
+        .send(
+            Method::POST,
+            "/api/auth/change-password",
+            Some(&cookie),
+            Some(json!({
+                "current_password": "WrongPassword999!",
+                "new_password": "NewPassword456!"
+            })),
+        )
+        .await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    assert_eq!(err["error"]["reason"], "INVALID_CREDENTIALS");
+
+    // Short new_password (< 8 chars) -> 400 VALIDATION_ERROR
+    let (st, _, err) = h
+        .send(
+            Method::POST,
+            "/api/auth/change-password",
+            Some(&cookie),
+            Some(json!({
+                "current_password": "OldPassword123!",
+                "new_password": "short"
+            })),
+        )
+        .await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+    assert_eq!(err["error"]["reason"], "VALIDATION_ERROR");
+
+    // Valid password change -> 200 { ok: true }
+    let (st, _, ok_body) = h
+        .send(
+            Method::POST,
+            "/api/auth/change-password",
+            Some(&cookie),
+            Some(json!({
+                "current_password": "OldPassword123!",
+                "new_password": "NewPassword456!"
+            })),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(ok_body["ok"], true);
+
+    // Login with old password must now fail (401)
+    let (st_old, _, _) = h
+        .send(
+            Method::POST,
+            "/api/auth/login",
+            None,
+            Some(json!({
+                "email": "profile@apigpt.local",
+                "password": "OldPassword123!"
+            })),
+        )
+        .await;
+    assert_eq!(st_old, StatusCode::UNAUTHORIZED);
+
+    // Login with new password succeeds (200)
+    let (_, new_cookie) = h.login("profile@apigpt.local", "NewPassword456!").await;
+    assert!(!new_cookie.is_empty());
+}

@@ -8,7 +8,9 @@ import {
   ArrowLeft,
   CheckCircle2,
   CreditCard,
+  KeyRound,
   RefreshCw,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
@@ -24,7 +26,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SiteHeader } from "@/components/site-header";
+import { AppShell } from "@/components/app-shell";
 import { StatusIndicator, getOrderStatusMeta } from "@/components/status-badge";
 import { useApp } from "@/components/providers";
 import {
@@ -56,7 +58,7 @@ function CheckoutInner() {
   const directProductId = searchParams.get("product_id");
   const directQtyRaw = searchParams.get("quantity");
 
-  const { user, authLoading, health, cart, refreshCart } = useApp();
+  const { user, authLoading, health, cart, refreshCart, openAuthDialog } = useApp();
 
   const [lines, setLines] = useState<QuoteLine[]>([]);
   const [quoting, setQuoting] = useState(true);
@@ -227,7 +229,7 @@ function CheckoutInner() {
 
   if (authLoading) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-12 space-y-4">
+      <div className="w-full space-y-4">
         <Skeleton className="h-8 w-56" />
         <Skeleton className="h-48 w-full rounded-xl" />
       </div>
@@ -236,46 +238,47 @@ function CheckoutInner() {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-16">
-        <Card className="p-6 space-y-4 rounded-xl border border-border ring-0">
-          <h1 className="text-xl font-medium text-foreground">
-            Đăng nhập để hoàn tất đơn hàng
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Khóa API sau khi thanh toán sẽ được gắn cố định với tài khoản của bạn.
-          </p>
-          <Link
-            href={`/auth?next=${encodeURIComponent(
-              directProductId
-                ? `/checkout?product_id=${directProductId}&quantity=${directQtyRaw || 1}`
-                : "/checkout"
-            )}`}
-            className={cn(buttonVariants({ variant: "default" }), "h-10 w-full")}
+      <Card className="w-full p-10 text-center space-y-4 rounded-xl border border-border ring-0">
+        <CreditCard
+          className="mx-auto size-7 text-muted-foreground"
+          strokeWidth={1.5}
+        />
+        <h2 className="text-lg font-medium text-foreground">
+          Đăng nhập để hoàn tất đơn hàng
+        </h2>
+        <p className="mx-auto max-w-md text-sm text-muted-foreground">
+          Khóa API sau khi thanh toán sẽ được gắn cố định với tài khoản của bạn.
+        </p>
+        <div>
+          <Button
+            type="button"
+            className="h-10 px-6"
+            onClick={() =>
+              openAuthDialog({
+                tab: "login",
+                nextPath: directProductId
+                  ? `/checkout?product_id=${directProductId}&quantity=${directQtyRaw || 1}`
+                  : "/checkout",
+              })
+            }
           >
-            Đi tới trang đăng nhập
-          </Link>
-        </Card>
-      </div>
+            Đăng nhập ngay
+          </Button>
+        </div>
+      </Card>
     );
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      <div className="mb-6 flex items-center justify-between gap-4">
-        <div>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground mb-2"
-          >
-            <ArrowLeft className="size-3.5" strokeWidth={1.5} />
-            <span>Quay lại danh mục gói khóa</span>
-          </Link>
-          <h1 className="text-2xl font-medium tracking-tight text-foreground">
-            {createdOrders.length > 0
-              ? "Xác nhận thanh toán đơn hàng"
-              : "Kiểm tra báo giá và tạo đơn"}
-          </h1>
-        </div>
+    <div className="w-full space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href="/shop"
+          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="size-3.5" strokeWidth={1.5} />
+          <span>Quay lại danh mục gói khóa</span>
+        </Link>
         {createdOrders.length === 0 && (
           <Button
             type="button"
@@ -285,13 +288,18 @@ function CheckoutInner() {
             disabled={quoting}
             onClick={() => void refreshQuotes()}
           >
-            <RefreshCw className="size-3.5 text-muted-foreground" strokeWidth={1.5} />
+            <RefreshCw
+              className="size-3.5 text-muted-foreground"
+              strokeWidth={1.5}
+            />
             <span>Cập nhật báo giá</span>
           </Button>
         )}
       </div>
 
-      {createdOrders.length > 0 ? (
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+        <div className="lg:col-span-8">
+          {createdOrders.length > 0 ? (
         <div className="space-y-4">
           <Alert>
             <CheckCircle2 className="size-4 text-positive" strokeWidth={1.5} />
@@ -393,7 +401,7 @@ function CheckoutInner() {
           })}
         </div>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-4">
           {submitError && (
             <Alert variant="destructive">
               <AlertCircle className="size-4" strokeWidth={1.5} />
@@ -414,11 +422,11 @@ function CheckoutInner() {
                 Không có gói khóa nào để thanh toán
               </p>
               <p className="text-sm text-muted-foreground">
-                Quay lại trang chủ để chọn gói khóa phù hợp.
+                Chọn gói khóa trong danh mục để kiểm tra báo giá và thanh toán.
               </p>
               <div>
                 <Link
-                  href="/"
+                  href="/shop"
                   className={cn(buttonVariants({ variant: "default" }), "h-10")}
                 >
                   Xem danh mục gói khóa
@@ -502,25 +510,101 @@ function CheckoutInner() {
           )}
         </div>
       )}
+        </div>
+
+        {/* Right Summary & Fulfillment Guide */}
+        <aside className="lg:col-span-4 space-y-4">
+          <Card className="rounded-xl border border-border bg-card py-0 ring-0">
+            <CardHeader className="border-b border-border p-5">
+              <CardTitle className="text-sm font-medium">
+                Tóm tắt &amp; Quy trình cấp khóa
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Thanh toán được xác thực phía máy chủ trước khi cấp khóa API.
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent className="p-5 space-y-4">
+              {createdOrders.length === 0 && lines.length > 0 && (
+                <div className="rounded-lg border border-border bg-secondary/35 p-3.5 space-y-1">
+                  <p className="text-xs text-muted-foreground">
+                    Tổng tiền dự kiến ({lines.length} dòng sản phẩm)
+                  </p>
+                  <p className="font-mono text-xl font-medium tabular-nums text-primary">
+                    {formatVnd(totalVnd)}
+                  </p>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-foreground">
+                  Phương thức hỗ trợ
+                </p>
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/25 px-3 py-2.5">
+                    <span className="inline-flex items-center gap-2 text-foreground">
+                      <CreditCard className="size-3.5 text-primary" strokeWidth={1.5} />
+                      <span>VietQR / Chuyển khoản ngân hàng</span>
+                    </span>
+                    <span className="font-mono text-[11px] text-positive">Tự động</span>
+                  </div>
+                  {allowSimulation && (
+                    <div className="flex items-center justify-between rounded-lg border border-primary/30 bg-primary/8 px-3 py-2.5">
+                      <span className="inline-flex items-center gap-2 text-foreground">
+                        <ShieldCheck className="size-3.5 text-primary" strokeWidth={1.5} />
+                        <span>Giả lập webhook sandbox</span>
+                      </span>
+                      <span className="font-mono text-[11px] text-primary">Đang bật</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <Separator />
+
+              <ul className="space-y-2.5 text-xs leading-5 text-muted-foreground">
+                <li className="flex items-start gap-2">
+                  <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" strokeWidth={1.5} />
+                  <span>
+                    Hệ thống xác minh đúng mã đơn, đúng số tiền VND và chống xử lý lặp khi webhook đến đồng thời.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <KeyRound className="mt-0.5 size-3.5 shrink-0 text-primary" strokeWidth={1.5} />
+                  <span>
+                    Khóa sau khi cấp được lưu cố định trong mục <strong className="font-medium text-foreground">Khóa API</strong> và <strong className="font-medium text-foreground">Đơn hàng</strong> để xem lại bất cứ lúc nào.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-positive" strokeWidth={1.5} />
+                  <span>
+                    Thời hạn 30 ngày hoặc 90 ngày của từng khóa chỉ tính từ lần gọi API thành công đầu tiên.
+                  </span>
+                </li>
+              </ul>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
     </div>
   );
 }
 
 export default function CheckoutPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <SiteHeader />
-      <main id="main-content" className="flex-1">
-        <Suspense
-          fallback={
-            <div className="mx-auto max-w-3xl px-4 py-12 text-sm text-muted-foreground">
-              Đang chuẩn bị trang thanh toán...
-            </div>
-          }
-        >
-          <CheckoutInner />
-        </Suspense>
-      </main>
-    </div>
+    <AppShell
+      title="Thanh toán"
+      subtitle="Xác nhận báo giá trực tiếp và khởi tạo đơn cấp khóa API"
+    >
+      <Suspense
+        fallback={
+          <div className="w-full py-8 text-sm text-muted-foreground">
+            Đang chuẩn bị trang thanh toán...
+          </div>
+        }
+      >
+        <CheckoutInner />
+      </Suspense>
+    </AppShell>
   );
 }

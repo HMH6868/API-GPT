@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SiteHeader } from "@/components/site-header";
+import { AppShell } from "@/components/app-shell";
 import { QuickstartTabs } from "@/components/quickstart-tabs";
 import { StatusIndicator, getOrderStatusMeta } from "@/components/status-badge";
 import { useApp } from "@/components/providers";
@@ -138,35 +138,35 @@ export default function CustomerOrderDetailPage() {
     order?.gpt_base_url || health?.gpt_base_url || "https://api.infinityapi.pro/v1";
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <SiteHeader />
-
-      <main id="main-content" className="mx-auto w-full max-w-4xl flex-1 px-4 py-10 sm:px-6">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <Link
-              href="/orders"
-              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground mb-2"
-            >
-              <ArrowLeft className="size-3.5" strokeWidth={1.5} />
-              <span>Quay lại danh sách đơn hàng</span>
-            </Link>
-            <h1 className="font-mono text-2xl font-medium tracking-tight text-foreground">
-              {orderCode}
-            </h1>
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-9 gap-2"
-            disabled={loading}
-            onClick={() => void loadOrder()}
+    <AppShell
+      title={`Đơn hàng ${orderCode}`}
+      subtitle="Chi tiết trạng thái thanh toán, kho khóa đã giao và mã mẫu tích hợp"
+      actions={
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-9 gap-1.5"
+          disabled={loading}
+          onClick={() => void loadOrder()}
+        >
+          <RefreshCw
+            className="size-3.5 text-muted-foreground"
+            strokeWidth={1.5}
+          />
+          <span className="hidden sm:inline">Cập nhật trạng thái</span>
+        </Button>
+      }
+    >
+      <div className="w-full space-y-5">
+        <div>
+          <Link
+            href="/orders"
+            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
           >
-            <RefreshCw className="size-4 text-muted-foreground" strokeWidth={1.5} />
-            <span>Cập nhật trạng thái</span>
-          </Button>
+            <ArrowLeft className="size-3.5" strokeWidth={1.5} />
+            <span>Quay lại danh sách đơn hàng</span>
+          </Link>
         </div>
 
         {loading ? (
@@ -181,7 +181,7 @@ export default function CustomerOrderDetailPage() {
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : order ? (
-          <div className="space-y-6">
+          <div className="space-y-5">
             {/* Order Summary */}
             <Card className="rounded-xl border border-border bg-card py-0 ring-0">
               <CardHeader className="border-b border-border p-5">
@@ -317,7 +317,10 @@ export default function CustomerOrderDetailPage() {
                         className="h-9 gap-1.5"
                         onClick={() => void handleCopyAll()}
                       >
-                        <Copy className="size-3.5 text-muted-foreground" strokeWidth={1.5} />
+                        <Copy
+                          className="size-3.5 text-muted-foreground"
+                          strokeWidth={1.5}
+                        />
                         <span>Sao chép tất cả</span>
                       </Button>
                     )}
@@ -357,12 +360,18 @@ export default function CustomerOrderDetailPage() {
                           >
                             {isShown ? (
                               <>
-                                <EyeOff className="size-3.5 text-muted-foreground" strokeWidth={1.5} />
+                                <EyeOff
+                                  className="size-3.5 text-muted-foreground"
+                                  strokeWidth={1.5}
+                                />
                                 <span>Ẩn</span>
                               </>
                             ) : (
                               <>
-                                <Eye className="size-3.5 text-muted-foreground" strokeWidth={1.5} />
+                                <Eye
+                                  className="size-3.5 text-muted-foreground"
+                                  strokeWidth={1.5}
+                                />
                                 <span>Hiện khóa</span>
                               </>
                             )}
@@ -378,12 +387,18 @@ export default function CustomerOrderDetailPage() {
                           >
                             {copiedIdx === k.key_index ? (
                               <>
-                                <Check className="size-3.5 text-positive" strokeWidth={1.5} />
+                                <Check
+                                  className="size-3.5 text-positive"
+                                  strokeWidth={1.5}
+                                />
                                 <span>Đã chép</span>
                               </>
                             ) : (
                               <>
-                                <Copy className="size-3.5 text-muted-foreground" strokeWidth={1.5} />
+                                <Copy
+                                  className="size-3.5 text-muted-foreground"
+                                  strokeWidth={1.5}
+                                />
                                 <span>Sao chép</span>
                               </>
                             )}
@@ -415,7 +430,7 @@ export default function CustomerOrderDetailPage() {
             </div>
           </div>
         ) : null}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

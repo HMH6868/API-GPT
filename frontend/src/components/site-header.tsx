@@ -16,10 +16,11 @@ import {
   User,
 } from "lucide-react";
 import { cn } from "cn";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -34,61 +35,9 @@ import {
 } from "@/components/ui/sheet";
 import { useApp } from "@/components/providers";
 import { CartSheet } from "@/components/cart-sheet";
+import { BrandMark } from "@/components/brand-logo";
 
-export function BrandMark() {
-  return (
-    <span className="inline-flex items-center gap-2.5">
-      <span
-        aria-hidden="true"
-        className="flex size-7 items-center justify-center rounded-lg border border-border bg-card text-primary"
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 16 16"
-          fill="none"
-          aria-hidden="true"
-        >
-          <rect
-            x="2"
-            y="2"
-            width="5"
-            height="5"
-            rx="1.2"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          />
-          <rect
-            x="9"
-            y="2"
-            width="5"
-            height="5"
-            rx="1.2"
-            fill="currentColor"
-          />
-          <rect
-            x="2"
-            y="9"
-            width="5"
-            height="5"
-            rx="1.2"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          />
-          <path
-            d="M9.5 11.5H14M11.75 9.25V13.75"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-        </svg>
-      </span>
-      <span className="text-base font-medium tracking-tight text-foreground">
-        API-GPT
-      </span>
-    </span>
-  );
-}
+export { BrandMark };
 
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -117,7 +66,7 @@ export function ThemeToggle() {
 export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, health, cart, setCartOpen, logout } = useApp();
+  const { user, health, cart, setCartOpen, openAuthDialog, logout } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isAdmin = user?.role === "admin";
@@ -228,16 +177,18 @@ export function SiteHeader() {
                   </span>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel className="font-normal">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-sm font-medium text-foreground">
-                        {user.full_name}
-                      </span>
-                      <span className="text-xs text-muted-foreground truncate">
-                        {user.email}
-                      </span>
-                    </div>
-                  </DropdownMenuLabel>
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="font-normal">
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-sm font-medium text-foreground">
+                          {user.full_name}
+                        </span>
+                        <span className="text-xs text-muted-foreground truncate">
+                          {user.email}
+                        </span>
+                      </div>
+                    </DropdownMenuLabel>
+                  </DropdownMenuGroup>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => router.push("/orders")}
@@ -267,15 +218,15 @@ export function SiteHeader() {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <Link
-                href="/auth"
-                className={cn(
-                  buttonVariants({ variant: "default", size: "sm" }),
-                  "hidden sm:inline-flex h-9 px-3.5"
-                )}
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                className="hidden sm:inline-flex h-9 px-3.5"
+                onClick={() => openAuthDialog({ tab: "login" })}
               >
                 Đăng nhập
-              </Link>
+              </Button>
             )}
 
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -346,16 +297,16 @@ export function SiteHeader() {
                       </Button>
                     </>
                   ) : (
-                    <Link
-                      href="/auth"
-                      onClick={() => setMobileOpen(false)}
-                      className={cn(
-                        buttonVariants({ variant: "default" }),
-                        "h-10 w-full"
-                      )}
+                    <Button
+                      type="button"
+                      className="h-10 w-full"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        openAuthDialog({ tab: "login" });
+                      }}
                     >
                       Đăng nhập hoặc đăng ký
-                    </Link>
+                    </Button>
                   )}
                 </div>
               </SheetContent>

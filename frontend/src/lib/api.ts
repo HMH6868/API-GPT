@@ -5,6 +5,8 @@ import type {
   AdminProduct,
   AdminRefundRecord,
   CartResponse,
+  CustomerDashboardResponse,
+  CustomerKeysResponse,
   CustomerOrder,
   CustomerProduct,
   HealthResponse,
@@ -156,6 +158,46 @@ export async function register(payload: {
 
 export async function logout(): Promise<void> {
   await apiRequest("/api/auth/logout", { method: "POST" });
+}
+
+export async function updateProfile(fullName: string): Promise<UserPublic> {
+  const res = await apiRequest<UserPublic | { user: UserPublic }>(
+    "/api/auth/profile",
+    {
+      method: "PATCH",
+      body: JSON.stringify({ full_name: fullName }),
+    }
+  );
+  return "user" in res ? res.user : res;
+}
+
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<{ ok: boolean }> {
+  return apiRequest<{ ok: boolean }>("/api/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  });
+}
+
+// Customer Console (My Keys & Dashboard)
+export async function getMyKeys(): Promise<CustomerKeysResponse> {
+  const res = await apiRequest<CustomerKeysResponse>("/api/me/keys");
+  return {
+    ...res,
+    items: (res.items ?? []).map((item) => ({
+      ...item,
+      id: String(item.id),
+    })),
+  };
+}
+
+export function getMyDashboard(): Promise<CustomerDashboardResponse> {
+  return apiRequest<CustomerDashboardResponse>("/api/me/dashboard");
 }
 
 // Products & Quote

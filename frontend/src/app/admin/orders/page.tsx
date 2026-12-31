@@ -275,15 +275,10 @@ export default function AdminOrdersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-medium tracking-tight text-foreground">
-            Đơn hàng và đối soát
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Quản trị đơn hàng nội bộ, đối soát trạng thái thanh toán với InfinityAPI và đối chiếu sổ cái ví CTV.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          Đối soát trạng thái thanh toán qua by-request, kiểm tra khóa còn hiệu lực và đối chiếu giao dịch ví.
+        </p>
 
         <Button
           type="button"
@@ -388,7 +383,7 @@ export default function AdminOrdersPage() {
                           </div>
                           <div
                             title={ord.request_id}
-                            className="max-w-[140px] truncate font-mono text-[11px] text-muted-foreground"
+                            className="max-w-[140px] xl:max-w-[220px] 2xl:max-w-[300px] truncate font-mono text-[11px] text-muted-foreground"
                           >
                             req: {ord.request_id}
                           </div>

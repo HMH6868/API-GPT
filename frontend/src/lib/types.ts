@@ -280,3 +280,55 @@ export interface ActiveKeysResponse {
   upstream_active_keys: ResellKeyItem[];
   upstream_all_keys: ResellKeyItem[];
 }
+
+export interface CustomerKeyItem {
+  id: string;
+  order_code: string;
+  product_id: string;
+  product_name: string;
+  millions: number;
+  validity_days: number;
+  key_value: string;
+  masked_key: string;
+  last4: string;
+  delivered_at: string | null;
+  status: string;
+}
+
+export interface CustomerKeysResponse {
+  gpt_base_url: string;
+  total: number;
+  items: CustomerKeyItem[];
+}
+
+export interface CustomerDashboardStats {
+  total_orders: number;
+  delivered_orders: number;
+  pending_orders: number;
+  total_keys: number;
+  total_millions_tokens: number;
+  total_spent_vnd: number;
+}
+
+export interface CustomerDailySeriesPoint {
+  date: string;
+  orders_count: number;
+  keys_count: number;
+  millions_tokens: number;
+  spent_vnd: number;
+}
+
+export interface PackageBreakdownItem {
+  label: string;
+  validity_days: number;
+  keys_count: number;
+  millions_tokens: number;
+  spent_vnd: number;
+}
+
+export interface CustomerDashboardResponse {
+  stats: CustomerDashboardStats;
+  daily_series: CustomerDailySeriesPoint[];
+  package_breakdown: PackageBreakdownItem[];
+  recent_orders: CustomerOrder[];
+}

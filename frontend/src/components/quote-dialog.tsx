@@ -41,7 +41,7 @@ export function QuoteDialog({
   onOpenChange,
 }: QuoteDialogProps) {
   const router = useRouter();
-  const { user, setCart, setCartOpen } = useApp();
+  const { user, setCart, setCartOpen, openAuthDialog } = useApp();
   const maxQty = product ? effectiveMaxQuantity(product.max_quantity) : 1;
   const [quantity, setQuantity] = useState(() =>
     product ? clampQuantity(initialQuantity, product.max_quantity) : 1
@@ -113,7 +113,7 @@ export function QuoteDialog({
   async function handleAddToCart() {
     if (!user) {
       onOpenChange(false);
-      router.push(`/auth?next=${encodeURIComponent("/")}`);
+      openAuthDialog({ tab: "login" });
       return;
     }
     setAdding(true);
@@ -140,7 +140,7 @@ export function QuoteDialog({
       productId
     )}&quantity=${quantity}`;
     if (!user) {
-      router.push(`/auth?next=${encodeURIComponent(target)}`);
+      openAuthDialog({ tab: "login", nextPath: target });
       return;
     }
     router.push(target);

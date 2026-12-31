@@ -529,3 +529,65 @@ pub struct AdminRefundsListResponse {
     pub page: i64,
     pub page_size: i64,
 }
+
+// ============================================================================
+// Customer Console DTOs (/api/me/keys, /api/me/dashboard)
+// ============================================================================
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CustomerKeyItemDto {
+    pub id: String,
+    pub order_code: String,
+    pub product_id: String,
+    pub product_name: String,
+    pub millions: i64,
+    pub validity_days: i64,
+    pub key_value: String,
+    pub masked_key: String,
+    pub last4: String,
+    pub delivered_at: String,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CustomerKeysResponse {
+    pub gpt_base_url: String,
+    pub total: usize,
+    pub items: Vec<CustomerKeyItemDto>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CustomerDashboardStats {
+    pub total_orders: i64,
+    pub delivered_orders: i64,
+    pub pending_orders: i64,
+    pub total_keys: i64,
+    pub total_millions_tokens: i64,
+    pub total_spent_vnd: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CustomerDailySeriesPoint {
+    pub date: String,
+    pub orders_count: i64,
+    pub keys_count: i64,
+    pub millions_tokens: i64,
+    pub spent_vnd: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PackageBreakdownItem {
+    pub label: String,
+    pub validity_days: i64,
+    pub keys_count: i64,
+    pub millions_tokens: i64,
+    pub spent_vnd: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CustomerDashboardResponse {
+    pub stats: CustomerDashboardStats,
+    pub daily_series: Vec<CustomerDailySeriesPoint>,
+    pub package_breakdown: Vec<PackageBreakdownItem>,
+    pub recent_orders: Vec<CustomerOrderDto>,
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   ChevronLeft,
@@ -133,15 +134,23 @@ export default function AdminKeysPage() {
     : 1;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-medium tracking-tight text-foreground">
-            Tra cứu khóa và hoàn tiền
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Tra cứu danh sách khóa đã che từ InfinityAPI, kiểm tra mức dùng token và báo giá hoàn tiền từng khóa.
-          </p>
+    <div className="space-y-5">
+      {/* Top Segmented Switcher & Refresh */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="navigation"
+          aria-label="Chuyển mục quản lý khóa và hoàn tiền"
+          className="inline-flex h-10 items-center rounded-lg border border-border bg-card p-1"
+        >
+          <span className="inline-flex h-8 items-center rounded-md bg-secondary px-3 text-xs font-medium text-foreground">
+            Danh sách khóa
+          </span>
+          <Link
+            href="/admin/refunds"
+            className="inline-flex h-8 items-center rounded-md px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            Lịch sử hoàn tiền
+          </Link>
         </div>
 
         <Button
@@ -152,12 +161,15 @@ export default function AdminKeysPage() {
           disabled={loading}
           onClick={() => void loadKeys()}
         >
-          <RefreshCw className="size-4 text-muted-foreground" strokeWidth={1.5} />
+          <RefreshCw
+            className="size-4 text-muted-foreground"
+            strokeWidth={1.5}
+          />
           <span>Làm mới</span>
         </Button>
       </div>
 
-      {/* Summary Bar from data.summary */}
+      {/* 4 Horizontal Summary Metric Cards */}
       {data?.summary && (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <Card className="rounded-xl border border-border bg-card p-4 ring-0">
@@ -165,11 +177,14 @@ export default function AdminKeysPage() {
             <p className="mt-1.5 font-mono text-2xl font-medium tabular-nums text-foreground">
               {data.summary.total_keys}
             </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Toàn bộ khóa đại lý đã cấp
+            </p>
           </Card>
 
           <Card className="rounded-xl border border-border bg-card p-4 ring-0">
-            <p className="text-xs text-muted-foreground">Có thể hoàn tiền</p>
-            <p className="mt-1.5 font-mono text-2xl font-medium tabular-nums text-primary">
+            <p className="text-xs text-muted-foreground">Có thể hoàn</p>
+            <p className="mt-1.5 font-mono text-2xl font-medium tabular-nums text-positive">
               {data.summary.refundable_count}
             </p>
             <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
@@ -178,121 +193,128 @@ export default function AdminKeysPage() {
           </Card>
 
           <Card className="rounded-xl border border-border bg-card p-4 ring-0">
+            <p className="text-xs text-muted-foreground">Chờ duyệt</p>
+            <p className="mt-1.5 font-mono text-2xl font-medium tabular-nums text-warning">
+              {data.summary.pending_count}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Đang chờ nhà cung cấp xử lý
+            </p>
+          </Card>
+
+          <Card className="rounded-xl border border-border bg-card p-4 ring-0">
             <p className="text-xs text-muted-foreground">Đã hoàn tiền</p>
-            <p className="mt-1.5 font-mono text-2xl font-medium tabular-nums text-positive">
+            <p className="mt-1.5 font-mono text-2xl font-medium tabular-nums text-foreground">
               {data.summary.refunded_count}
             </p>
             <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
               Tổng {formatVnd(data.summary.refunded_vnd)}
             </p>
           </Card>
-
-          <Card className="rounded-xl border border-border bg-card p-4 ring-0">
-            <p className="text-xs text-muted-foreground">Đang chờ duyệt hoàn</p>
-            <p className="mt-1.5 font-mono text-2xl font-medium tabular-nums text-warning">
-              {data.summary.pending_count}
-            </p>
-          </Card>
         </div>
       )}
 
-      {/* Validated Search & Status Filter */}
+      {/* Full-Width Search Bar + Status Filter + Blue Tìm Button */}
       <Card className="rounded-xl border border-border bg-card p-4 ring-0">
         <search>
-          <form
-            onSubmit={handleSearchSubmit}
-            noValidate
-            className="flex flex-col gap-4 lg:flex-row lg:items-start"
-          >
-            <div className="w-full lg:w-64 space-y-1.5">
-              <Label htmlFor="keys-status-select" className="text-xs">
-                Trạng thái khóa
-              </Label>
-              <Select
-                items={KEY_STATUS_OPTIONS}
-                value={statusFilter}
-                onValueChange={(v) => {
-                  setStatusFilter(String(v ?? "all"));
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger id="keys-status-select" className="h-10 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {KEY_STATUS_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex-1 space-y-1.5">
-              <Label htmlFor="keys-search-input" className="text-xs">
-                Tìm theo 4 ký tự cuối của khóa hoặc UUID đơn hàng
-              </Label>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <div className="relative flex-1">
-                  <Input
-                    ref={searchInputRef}
-                    id="keys-search-input"
-                    name="search"
-                    type="search"
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    value={searchInput}
-                    placeholder="Ví dụ: 9a4f hoặc 550e8400-e29b-41d4-a716-446655440000"
-                    aria-invalid={Boolean(searchError)}
-                    aria-describedby={
-                      searchError
-                        ? "keys-search-hint keys-search-error"
-                        : "keys-search-hint"
+          <form onSubmit={handleSearchSubmit} noValidate className="space-y-2">
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+              <div className="relative flex-1">
+                <Label htmlFor="keys-search-input" className="sr-only">
+                  Tìm khóa API — Có thể nhập 4 ký tự cuối hoặc mã đơn
+                </Label>
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                  strokeWidth={1.5}
+                />
+                <Input
+                  ref={searchInputRef}
+                  id="keys-search-input"
+                  name="search"
+                  type="search"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={searchInput}
+                  placeholder="Tìm khóa API — Có thể nhập 4 ký tự cuối hoặc mã đơn"
+                  aria-invalid={Boolean(searchError)}
+                  aria-describedby={
+                    searchError
+                      ? "keys-search-hint keys-search-error"
+                      : "keys-search-hint"
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSearchInput(val);
+                    const check = validateKeyOrRefundSearch(val, "keys");
+                    if (!check.valid && val.toLowerCase().includes("sk-")) {
+                      setSearchError(check.error);
+                    } else if (searchError && check.valid) {
+                      setSearchError(null);
                     }
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setSearchInput(val);
-                      const check = validateKeyOrRefundSearch(val, "keys");
-                      if (!check.valid && val.toLowerCase().includes("sk-")) {
-                        // Immediate safety guard when full key is pasted
-                        setSearchError(check.error);
-                      } else if (searchError && check.valid) {
-                        setSearchError(null);
-                      }
+                  }}
+                  className="h-10 pl-9 pr-9 font-mono text-sm"
+                />
+                {searchInput && (
+                  <button
+                    type="button"
+                    aria-label="Xóa từ khóa tìm kiếm"
+                    onClick={handleClearSearch}
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="size-4" strokeWidth={1.5} />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="w-full sm:w-56">
+                  <Label htmlFor="keys-status-select" className="sr-only">
+                    Trạng thái khóa
+                  </Label>
+                  <Select
+                    items={KEY_STATUS_OPTIONS}
+                    value={statusFilter}
+                    onValueChange={(v) => {
+                      setStatusFilter(String(v ?? "all"));
+                      setPage(1);
                     }}
-                    className="h-10 font-mono text-sm pr-9"
-                  />
-                  {searchInput && (
-                    <button
-                      type="button"
-                      aria-label="Xóa từ khóa tìm kiếm"
-                      onClick={handleClearSearch}
-                      className="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    <SelectTrigger
+                      id="keys-status-select"
+                      className="h-10 w-full"
                     >
-                      <X className="size-4" strokeWidth={1.5} />
-                    </button>
-                  )}
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {KEY_STATUS_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <Button type="submit" className="h-10 gap-1.5 px-4">
+
+                <Button type="submit" className="h-10 gap-1.5 px-5">
                   <Search className="size-4" strokeWidth={1.5} />
-                  <span>Tìm kiếm</span>
+                  <span>Tìm</span>
                 </Button>
               </div>
-              <p id="keys-search-hint" className="text-xs text-muted-foreground">
-                Không nhập khóa API đầy đủ (sk-...) vào ô tìm kiếm để bảo vệ bí mật khách hàng.
-              </p>
-              {searchError && (
-                <p
-                  id="keys-search-error"
-                  role="alert"
-                  className="text-xs text-destructive"
-                >
-                  {searchError}
-                </p>
-              )}
             </div>
+
+            <p id="keys-search-hint" className="text-xs text-muted-foreground">
+              Không nhập khóa API đầy đủ (sk-...) vào ô tìm kiếm để bảo vệ bí mật khách hàng.
+            </p>
+            {searchError && (
+              <p
+                id="keys-search-error"
+                role="alert"
+                className="text-xs text-destructive"
+              >
+                {searchError}
+              </p>
+            )}
           </form>
         </search>
       </Card>
@@ -328,7 +350,9 @@ export default function AdminKeysPage() {
               <TableRow className="bg-secondary/30 hover:bg-secondary/30">
                 <TableHead className="px-3">Khóa đã che / key_id</TableHead>
                 <TableHead className="px-3">Mã đơn (order_id)</TableHead>
-                <TableHead className="px-3 min-w-[175px]">Mức sử dụng token</TableHead>
+                <TableHead className="px-3 min-w-[175px]">
+                  Mức sử dụng token
+                </TableHead>
                 <TableHead className="px-3">Trạng thái</TableHead>
                 <TableHead className="px-3 text-right">Hoàn dự kiến</TableHead>
                 <TableHead className="px-3 text-right">Thao tác</TableHead>
@@ -361,7 +385,7 @@ export default function AdminKeysPage() {
                     <TableCell className="px-3">
                       <span
                         title={orderIdStr}
-                        className="block max-w-[140px] truncate font-mono text-xs text-muted-foreground"
+                        className="block max-w-[140px] xl:max-w-[220px] 2xl:max-w-[300px] truncate font-mono text-xs text-muted-foreground"
                       >
                         {orderIdStr}
                       </span>
@@ -397,7 +421,7 @@ export default function AdminKeysPage() {
                       {item.block_reason && (
                         <div
                           title={item.block_reason}
-                          className="text-[11px] text-muted-foreground max-w-[140px] truncate ml-auto"
+                          className="text-[11px] text-muted-foreground max-w-[140px] xl:max-w-[220px] truncate ml-auto"
                         >
                           {item.block_reason}
                         </div>

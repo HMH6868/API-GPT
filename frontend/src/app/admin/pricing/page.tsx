@@ -131,15 +131,10 @@ export default function AdminPricingPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-medium tracking-tight text-foreground">
-            Giá bán và danh mục gói khóa
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Theo dõi giá nhập CTV từ InfinityAPI, thiết lập giá bán lẻ riêng cho cửa hàng và kiểm tra biên lợi nhuận.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          Chỉnh sửa giá bán lẻ trực tiếp trên từng dòng hoặc khôi phục giá gợi ý từ nhà cung cấp.
+        </p>
 
         <Button
           type="button"

@@ -18,7 +18,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "API-GPT — Cổng cung cấp khóa API GPT",
+  title: "EmpireX × GPT — Cổng cung cấp khóa API GPT",
   description:
     "Nền tảng phân phối và quản trị khóa API GPT kết nối InfinityAPI Resell cho khách hàng cuối và đại lý.",
 };

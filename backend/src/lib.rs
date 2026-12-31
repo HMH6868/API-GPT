@@ -111,6 +111,14 @@ pub fn build_app(state: AppState) -> Router {
         .route("/api/auth/login", post(routes::auth::login))
         .route("/api/auth/logout", post(routes::auth::logout))
         .route("/api/auth/me", get(routes::auth::me))
+        .route("/api/auth/profile", patch(routes::auth::update_profile))
+        .route(
+            "/api/auth/change-password",
+            post(routes::auth::change_password),
+        )
+        // Customer Console (/api/me/*)
+        .route("/api/me/keys", get(routes::me::list_my_keys))
+        .route("/api/me/dashboard", get(routes::me::get_my_dashboard))
         // Customer catalog & quotes
         .route("/api/products", get(routes::catalog::list_products))
         .route(

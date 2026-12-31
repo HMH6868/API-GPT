@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SiteHeader } from "@/components/site-header";
+import { AppShell } from "@/components/app-shell";
 import { StatusIndicator, getOrderStatusMeta } from "@/components/status-badge";
 import { useApp } from "@/components/providers";
 import { ApiError, getMyOrders } from "@/lib/api";
@@ -29,7 +29,7 @@ import {
 import type { CustomerOrder } from "@/lib/types";
 
 export default function CustomerOrdersPage() {
-  const { user, authLoading } = useApp();
+  const { user, authLoading, openAuthDialog } = useApp();
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -84,34 +84,29 @@ export default function CustomerOrdersPage() {
   }, [authLoading, user]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <SiteHeader />
-
-      <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-10 sm:px-6 lg:px-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-medium tracking-tight text-foreground">
-              Đơn hàng của tôi
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Theo dõi trạng thái thanh toán, đối soát và mở lại kho khóa đã giao bất kỳ lúc nào.
-            </p>
-          </div>
-          {user && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-9 gap-2"
-              disabled={loading}
-              onClick={() => void loadOrders()}
-            >
-              <RefreshCw className="size-4 text-muted-foreground" strokeWidth={1.5} />
-              <span>Làm mới</span>
-            </Button>
-          )}
-        </div>
-
+    <AppShell
+      title="Đơn hàng"
+      subtitle="Theo dõi trạng thái thanh toán, đối soát và mở lại kho khóa đã giao"
+      actions={
+        user ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-9 gap-1.5"
+            disabled={loading}
+            onClick={() => void loadOrders()}
+          >
+            <RefreshCw
+              className="size-3.5 text-muted-foreground"
+              strokeWidth={1.5}
+            />
+            <span className="hidden sm:inline">Làm mới</span>
+          </Button>
+        ) : undefined
+      }
+    >
+      <div className="space-y-4">
         {authLoading || loading ? (
           <Card className="p-6 space-y-3 rounded-xl border border-border ring-0">
             <Skeleton className="h-9 w-full" />
@@ -119,19 +114,26 @@ export default function CustomerOrdersPage() {
             <Skeleton className="h-12 w-full" />
           </Card>
         ) : !user ? (
-          <Card className="max-w-lg p-6 space-y-4 rounded-xl border border-border ring-0">
+          <Card className="w-full p-10 text-center space-y-3 rounded-xl border border-border ring-0">
+            <ReceiptText
+              className="mx-auto size-7 text-muted-foreground"
+              strokeWidth={1.5}
+            />
             <p className="text-base font-medium text-foreground">
               Đăng nhập để xem đơn hàng
             </p>
             <p className="text-sm text-muted-foreground">
               Lịch sử mua khóa chỉ hiển thị cho chủ sở hữu đơn hàng đã xác thực.
             </p>
-            <Link
-              href="/auth?next=%2Forders"
-              className={cn(buttonVariants({ variant: "default" }), "h-10")}
-            >
-              Đăng nhập
-            </Link>
+            <div className="pt-1">
+              <Button
+                type="button"
+                className="h-10 px-5"
+                onClick={() => openAuthDialog({ tab: "login" })}
+              >
+                Đăng nhập
+              </Button>
+            </div>
           </Card>
         ) : error ? (
           <Alert variant="destructive">
@@ -141,19 +143,22 @@ export default function CustomerOrdersPage() {
           </Alert>
         ) : orders.length === 0 ? (
           <Card className="p-10 text-center space-y-3 rounded-xl border border-border ring-0">
-            <ReceiptText className="mx-auto size-6 text-muted-foreground" strokeWidth={1.5} />
+            <ReceiptText
+              className="mx-auto size-6 text-muted-foreground"
+              strokeWidth={1.5}
+            />
             <p className="text-sm font-medium text-foreground">
               Bạn chưa có đơn hàng nào
             </p>
             <p className="text-sm text-muted-foreground">
-              Chọn gói khóa GPT từ trang chủ để bắt đầu đặt mua.
+              Chọn gói khóa GPT trong danh mục để bắt đầu đặt mua.
             </p>
             <div>
               <Link
-                href="/"
+                href="/shop"
                 className={cn(buttonVariants({ variant: "default" }), "h-10")}
               >
-                Xem danh mục gói khóa
+                Mua gói khóa
               </Link>
             </div>
           </Card>
@@ -224,7 +229,7 @@ export default function CustomerOrdersPage() {
             </Table>
           </Card>
         )}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

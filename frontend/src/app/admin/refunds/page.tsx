@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   CheckCircle2,
@@ -147,14 +148,21 @@ export default function AdminRefundsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-medium tracking-tight text-foreground">
-            Lịch sử và đối soát hoàn tiền
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Theo dõi yêu cầu hoàn tiền tự động hoặc chờ duyệt, đối khớp giao dịch ví resell_refund và tổng hoàn theo đơn.
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="navigation"
+          aria-label="Chuyển mục quản lý khóa và hoàn tiền"
+          className="inline-flex h-10 items-center rounded-lg border border-border bg-card p-1"
+        >
+          <Link
+            href="/admin/keys"
+            className="inline-flex h-8 items-center rounded-md px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            Danh sách khóa
+          </Link>
+          <span className="inline-flex h-8 items-center rounded-md bg-secondary px-3 text-xs font-medium text-foreground">
+            Lịch sử hoàn tiền
+          </span>
         </div>
 
         <Button
@@ -301,13 +309,13 @@ export default function AdminRefundsPage() {
                     <TableCell className="px-3">
                       <div
                         title={rec.refund_id || undefined}
-                        className="max-w-[150px] truncate font-mono text-xs font-medium text-foreground"
+                        className="max-w-[150px] xl:max-w-[220px] 2xl:max-w-[300px] truncate font-mono text-xs font-medium text-foreground"
                       >
                         {rec.refund_id || "Chưa có refund_id"}
                       </div>
                       <div
                         title={rec.request_id}
-                        className="max-w-[150px] truncate font-mono text-[11px] text-muted-foreground"
+                        className="max-w-[150px] xl:max-w-[220px] 2xl:max-w-[300px] truncate font-mono text-[11px] text-muted-foreground"
                       >
                         req: {rec.request_id}
                       </div>
@@ -326,7 +334,7 @@ export default function AdminRefundsPage() {
                       {rec.order_id && (
                         <div
                           title={String(rec.order_id)}
-                          className="max-w-[150px] truncate font-mono text-[11px] text-muted-foreground"
+                          className="max-w-[150px] xl:max-w-[220px] 2xl:max-w-[300px] truncate font-mono text-[11px] text-muted-foreground"
                         >
                           order: {String(rec.order_id)}
                         </div>
@@ -334,7 +342,7 @@ export default function AdminRefundsPage() {
                       {rec.reason && (
                         <div
                           title={rec.reason}
-                          className="mt-1 max-w-[180px] truncate text-xs text-muted-foreground"
+                          className="mt-1 max-w-[180px] xl:max-w-[260px] 2xl:max-w-[340px] truncate text-xs text-muted-foreground"
                         >
                           Lý do: {rec.reason}
                         </div>
