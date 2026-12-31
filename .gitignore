@@ -1,0 +1,59 @@
+# Environment & Secrets (never commit real tokens or secrets)
+.env
+.env.local
+.env.*.local
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+!.env.example
+*.pem
+*.key
+
+# Rust Backend
+backend/target/
+target/
+**/*.rs.bk
+
+# SQLite Database & Runtime Data
+backend/data/*.db*
+data/*.db*
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Next.js Frontend
+frontend/node_modules/
+node_modules/
+frontend/.next/
+.next/
+frontend/out/
+frontend/build/
+frontend/.vercel/
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+logs/
+
+# Test & Coverage Artifacts
+coverage/
+frontend/coverage/
+backend/tarpaulin-report*
+
+# OS & Editor Junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.tmp
+*.bak
