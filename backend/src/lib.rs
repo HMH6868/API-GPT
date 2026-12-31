@@ -38,7 +38,13 @@ impl AppState {
     /// Initializes DB, optional internal Mock Resell server, shared global rate limiter,
     /// and `ResellClient` from `AppConfig`.
     pub async fn initialize(config: AppConfig) -> Result<Self, String> {
-        let db = db::init_db(&config.database_url)
+        let admin_bootstrap = config
+            .admin_email
+            .as_deref()
+            .zip(config.admin_password.as_ref().map(|p| p.expose()))
+            .map(|(email, pass)| (email, pass, config.admin_name.as_str()));
+
+        let db = db::init_db(&config.database_url, config.resell_mock_mode, admin_bootstrap)
             .await
             .map_err(|e| format!("Failed to initialize SQLite DB: {e}"))?;
 

@@ -13,7 +13,11 @@ pub const DEMO_ADMIN_PASSWORD: &str = "Admin123!";
 pub const DEMO_CUSTOMER_EMAIL: &str = "customer@apigpt.local";
 pub const DEMO_CUSTOMER_PASSWORD: &str = "Customer123!";
 
-pub async fn init_db(database_url: &str) -> Result<SqlitePool, sqlx::Error> {
+pub async fn init_db(
+    database_url: &str,
+    mock_mode: bool,
+    admin_bootstrap: Option<(&str, &str, &str)>,
+) -> Result<SqlitePool, sqlx::Error> {
     // Ensure parent directory exists for file-backed SQLite databases.
     if let Some(path_part) = database_url.strip_prefix("sqlite://") {
         let clean = path_part.split('?').next().unwrap_or(path_part);
@@ -47,7 +51,11 @@ pub async fn init_db(database_url: &str) -> Result<SqlitePool, sqlx::Error> {
         .await?;
 
     run_migrations(&pool).await?;
-    seed_demo_accounts_if_empty(&pool).await?;
+    if mock_mode {
+        seed_demo_accounts_if_empty(&pool).await?;
+    } else {
+        bootstrap_production_admin_if_empty(&pool, admin_bootstrap).await?;
+    }
 
     Ok(pool)
 }
@@ -211,5 +219,51 @@ async fn seed_demo_accounts_if_empty(pool: &SqlitePool) -> Result<(), sqlx::Erro
     .await?;
 
     tracing::info!("Seeded default demo accounts (admin & customer)");
+    Ok(())
+}
+
+async fn bootstrap_production_admin_if_empty(
+    pool: &SqlitePool,
+    admin_bootstrap: Option<(&str, &str, &str)>,
+) -> Result<(), sqlx::Error> {
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
+        .fetch_one(pool)
+        .await?;
+
+    if count > 0 {
+        return Ok(());
+    }
+
+    let Some((email, password, full_name)) = admin_bootstrap else {
+        tracing::warn!(
+            "Production database has no users yet; demo accounts are NOT seeded when RESELL_MOCK_MODE=false. Set ADMIN_EMAIL and ADMIN_PASSWORD (>= 8 chars) to bootstrap an initial admin account."
+        );
+        return Ok(());
+    };
+
+    let clean_email = email.trim().to_ascii_lowercase();
+    if !clean_email.contains('@') || password.len() < 8 {
+        tracing::warn!(
+            "Skipping production admin bootstrap: ADMIN_EMAIL must be valid and ADMIN_PASSWORD must be at least 8 characters."
+        );
+        return Ok(());
+    }
+
+    let now = Utc::now().to_rfc3339();
+    let admin_hash =
+        hash_password(password).map_err(|e| sqlx::Error::Protocol(e.to_string()))?;
+
+    sqlx::query(
+        "INSERT INTO users (id, email, password_hash, full_name, role, created_at) VALUES (?, ?, ?, ?, 'admin', ?)",
+    )
+    .bind(new_uuid_v4())
+    .bind(&clean_email)
+    .bind(admin_hash)
+    .bind(full_name)
+    .bind(&now)
+    .execute(pool)
+    .await?;
+
+    tracing::info!(admin_email = %clean_email, "Bootstrapped initial production admin account");
     Ok(())
 }

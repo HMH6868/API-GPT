@@ -9,13 +9,15 @@ Tài liệu này hướng dẫn cấu hình môi trường Production, xác th�
 Trước khi mở dịch vụ cho khách hàng thật, kiểm tra và xác nhận toàn bộ các mục sau:
 
 ### 1.1. Biến môi trường & Bí mật
-- [ ] `RESELL_MOCK_MODE=false` (tắt hoàn toàn Mock Server nội bộ).
+- [ ] `RESELL_MOCK_MODE=false` (tắt hoàn toàn Mock Server nội bộ; backend sẽ tự kiểm tra bảo mật khi khởi động và **từ chối chạy** nếu thiếu `RESELL_TOKEN`, bí mật yếu hoặc còn bật giả lập thanh toán).
 - [ ] `ALLOW_PAYMENT_SIMULATION=false` (tắt hoàn toàn endpoint `/api/orders/:order_code/simulate-payment` và nút giả lập thanh toán trên UI).
+- [ ] `COOKIE_SECURE=true` (bắt buộc trên HTTPS / Dokploy để cookie phiên chỉ gửi qua kết nối mã hóa).
 - [ ] `RESELL_TOKEN` được cung cấp **duy nhất** qua biến môi trường hoặc trình quản lý bí mật trên máy chủ backend; không tồn tại trong git history, ảnh Docker, frontend bundle hay tệp `.env.example`.
 - [ ] `APP_SECRET` là chuỗi ngẫu nhiên tối thiểu 32 byte (64 ký tự hex), khác hoàn toàn với `PAYMENT_WEBHOOK_SECRET`.
 - [ ] `PAYMENT_WEBHOOK_SECRET` là chuỗi ngẫu nhiên tối thiểu 32 byte, khớp chính xác với khóa ký phía cổng thanh toán.
-- [ ] `CORS_ORIGIN` trỏ chính xác về tên miền HTTPS của storefront (ví dụ `https://shop.example.com`), không dùng `*`.
-- [ ] `BACKEND_URL` trỏ về địa chỉ nội bộ của backend Rust (ví dụ `http://127.0.0.1:8080`), không công khai cổng `8080` ra mạng ngoài.
+- [ ] `ADMIN_EMAIL` và `ADMIN_PASSWORD` (`>= 8` ký tự mạnh) được thiết lập cho lần khởi động đầu tiên trên cơ sở dữ liệu trống (khi `RESELL_MOCK_MODE=false`, hệ thống **tuyệt đối không** tạo tài khoản mẫu `admin@apigpt.local` / `customer@apigpt.local`).
+- [ ] `CORS_ORIGIN` trỏ chính xác về tên miền HTTPS của storefront (ví dụ `https://gpt.empirex.org`), không dùng `*`.
+- [ ] `BACKEND_URL` trỏ về địa chỉ nội bộ của backend Rust (`http://127.0.0.1:8080`), không công khai cổng `8080` ra mạng ngoài.
 
 ### 1.2. Mạng, TLS & Phân quyền
 - [ ] Toàn bộ lưu lượng người dùng đi qua Reverse Proxy (Nginx / Caddy / Cloudflare) có chứng chỉ HTTPS hợp lệ (TLS 1.2+).
@@ -133,7 +135,7 @@ Quy trình hoàn tiền chỉ dành cho **Admin / Chủ shop** tại `/admin/key
 | `409 REFUND_CONFLICT` | Đã có một yêu cầu hoàn tiền đang xử lý cho khóa này (`pending_id`) hoặc `request_id` trùng với yêu cầu khác. | Không tạo thêm yêu cầu mới. Chuyển sang `/admin/refunds` để kiểm tra bản ghi đang tồn tại hoặc bấm **Đối soát hoàn tiền** (`POST /api/admin/refunds/:request_id/reconcile`). |
 | `409 REFUND_UNAVAILABLE` hoặc `eligible: false` | Khóa không đủ điều kiện hoàn theo chính sách (đã dùng hết hạn mức, hết hạn, đã hoàn trước đó, khóa bị chỉnh sửa `modified`, hoặc khóa đã nạp Redeem top-up). | Đọc trường `block_reason` và cờ cảnh báo `modified` / Redeem hiển thị trên hộp thoại báo giá để giải thích rõ cho khách. Không cố gửi `POST /refunds`. |
 | `403 REFUND_DISABLED` | Chức năng hoàn tiền đang ở chế độ `disabled` trên tài khoản CTV hoặc cho gói sản phẩm này. | Kiểm tra chính sách tài khoản đại lý trên InfinityAPI; nếu cần mở quyền hoàn tiền, liên hệ quản trị viên InfinityAPI. |
-| `404 RESELL_KEY_NOT_FOUND` | Không tìm thấy `key_id` trên tài khoản CTV hiện tại. | Kiểm tra lại `key_id` dạng chuỗi — đặc biệt tránh lỗi làm tròn số nguyên 64-bit nếu tích hợp công cụ ngoài (ví dụ `"9007199254740993"` vượt `Number.MAX_SAFE_INTEGER = 9007199254740991`). |
+| `404 RESELL_KEY_NOT_FOUND` hoặc `404 REFUND_NOT_FOUND` | Không tìm thấy `key_id` hoặc mã khoản hoàn trên tài khoản CTV hiện tại. | Kiểm tra lại `key_id` / `refund_id` dạng chuỗi và đúng tài khoản CTV — đặc biệt tránh lỗi làm tròn số nguyên 64-bit nếu tích hợp công cụ ngoài (ví dụ `"9007199254740993"` vượt `Number.MAX_SAFE_INTEGER = 9007199254740991`). |
 | Lỗi mạng / timeout khi gửi `POST /refunds` | Không rõ yêu cầu đã được InfinityAPI tiếp nhận hay chưa. | Vào `/admin/refunds`, tìm bản ghi hoàn tiền theo `request_id` đã lưu và bấm **Đối soát hoàn tiền** (`POST /api/admin/refunds/:request_id/reconcile`). Backend giữ nguyên UUID `request_id` gốc để truy vấn trạng thái an toàn. |
 
 ### 4.2. Đối soát sau hoàn tiền theo chế độ (`auto` vs `review`)
@@ -153,7 +155,25 @@ Quy trình hoàn tiền chỉ dành cho **Admin / Chủ shop** tại `/admin/key
 
 ## 5. Quy trình triển khai Production & Kiểm tra sau phát hành
 
-### 5.1. Biên dịch bản phát hành (Release Build)
+### 5.1. Triển khai bằng Docker / Dokploy (Khuyến nghị — 1 container)
+
+[Dockerfile](../Dockerfile) ở thư mục gốc xây dựng đa tầng gồm Rust release (`api-gpt-backend` lắng nghe nội bộ `127.0.0.1:8080`) và Next.js standalone (`0.0.0.0:3000`), điều phối qua [docker/entrypoint.sh](../docker/entrypoint.sh) (hỗ trợ dừng êm `SIGTERM`/`SIGINT`):
+
+1. **General → Build type**:
+   - **Builder**: `Dockerfile`
+   - **Docker File**: `Dockerfile`
+   - **Docker Context Path**: `.`
+   - **Docker Build Stage**: *(để trống)*
+2. **General → Volumes** (chọn tab **Volume**):
+   - **Volume name**: `api-gpt-data`
+   - **Mount path**: `/app/data` (SQLite tự lưu tại `/app/data/shop.db`)
+3. **General → Domains**:
+   - **Container Port**: `3000`
+   - **HTTPS**: bật `On` (Let's Encrypt)
+4. **Environment**:
+   - Điền `RESELL_API_BASE_URL`, `RESELL_TOKEN`, `RESELL_MOCK_MODE=false`, `ALLOW_PAYMENT_SIMULATION=false`, `COOKIE_SECURE=true`, `APP_SECRET`, `PAYMENT_WEBHOOK_SECRET`, `CORS_ORIGIN=https://<ten-mien>`, `DATABASE_URL=sqlite:///app/data/shop.db?mode=rwc`, `ADMIN_EMAIL` và `ADMIN_PASSWORD`.
+
+### 5.2. Biên dịch bản phát hành thủ công (Bare-metal / VPS)
 
 **Backend Rust:**
 
@@ -173,7 +193,7 @@ npm run build
 npm run start
 ```
 
-### 5.2. Kiểm tra nhanh sau triển khai (Post-Deploy Smoke Check)
+### 5.3. Kiểm tra nhanh sau triển khai (Post-Deploy Smoke Check)
 
 1. Kiểm tra sức khỏe hệ thống (chạy nội bộ trên server):
    ```bash

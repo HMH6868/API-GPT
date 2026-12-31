@@ -50,6 +50,9 @@ pub struct AppConfig {
     pub max_purchase_retries: u32,
     pub retry_backoff_ms: u64,
     pub cookie_secure: bool,
+    pub admin_email: Option<String>,
+    pub admin_password: Option<SecretString>,
+    pub admin_name: String,
 }
 
 impl AppConfig {
@@ -135,6 +138,23 @@ impl AppConfig {
             .map(|v| parse_bool(&v, false))
             .unwrap_or(false);
 
+        let admin_email = std::env::var("ADMIN_EMAIL")
+            .ok()
+            .map(|v| v.trim().to_ascii_lowercase())
+            .filter(|v| !v.is_empty());
+
+        let admin_password = std::env::var("ADMIN_PASSWORD")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .map(SecretString::new);
+
+        let admin_name = std::env::var("ADMIN_NAME")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "Quản trị viên CTV".to_string());
+
         Self {
             resell_api_base_url,
             resell_token,
@@ -151,6 +171,44 @@ impl AppConfig {
             max_purchase_retries,
             retry_backoff_ms,
             cookie_secure,
+            admin_email,
+            admin_password,
+            admin_name,
+        }
+    }
+
+    /// Strict production startup guard when `RESELL_MOCK_MODE=false`.
+    pub fn validate_production(&self) -> Result<(), Vec<String>> {
+        if self.resell_mock_mode {
+            return Ok(());
+        }
+
+        let mut issues = Vec::new();
+        if self.resell_token.is_empty() {
+            issues.push("RESELL_TOKEN must be configured when RESELL_MOCK_MODE=false".to_string());
+        }
+        if self.allow_payment_simulation {
+            issues.push(
+                "ALLOW_PAYMENT_SIMULATION must be false when RESELL_MOCK_MODE=false".to_string(),
+            );
+        }
+        let app_sec = self.app_secret.expose();
+        if app_sec.len() < 32 || app_sec.starts_with("dev-only-insecure-") {
+            issues.push(
+                "APP_SECRET must be a strong random secret (>= 32 chars) in production".to_string(),
+            );
+        }
+        let wh_sec = self.payment_webhook_secret.expose();
+        if wh_sec.len() < 32 || wh_sec.starts_with("dev-only-insecure-") {
+            issues.push(
+                "PAYMENT_WEBHOOK_SECRET must be a strong random secret (>= 32 chars) in production"
+                    .to_string(),
+            );
+        }
+        if issues.is_empty() {
+            Ok(())
+        } else {
+            Err(issues)
         }
     }
 }

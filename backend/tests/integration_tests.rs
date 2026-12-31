@@ -45,6 +45,9 @@ impl TestHarness {
             max_purchase_retries: 3,
             retry_backoff_ms: 25,
             cookie_secure: false,
+            admin_email: None,
+            admin_password: None,
+            admin_name: "Quản trị viên CTV".to_string(),
         };
 
         let state = AppState::initialize(config)
@@ -1944,4 +1947,71 @@ async fn test_19_profile_update_and_change_password() {
     // Login with new password succeeds (200)
     let (_, new_cookie) = h.login("profile@apigpt.local", "NewPassword456!").await;
     assert!(!new_cookie.is_empty());
+}
+
+#[tokio::test]
+async fn test_20_production_hardening_and_admin_bootstrap() {
+    // 1. validate_production rejects insecure production config
+    let insecure_cfg = AppConfig {
+        resell_api_base_url: "https://api.infinityapi.pro/api/v1/resell-api".to_string(),
+        resell_token: SecretString::new(""),
+        resell_mock_mode: false,
+        resell_timeout_secs: 15,
+        resell_connect_timeout_secs: 5,
+        resell_rate_limit_rps: 1200,
+        database_url: "sqlite::memory:".to_string(),
+        app_secret: SecretString::new("dev-only-insecure-app-secret-change-in-production"),
+        payment_webhook_secret: SecretString::new("short"),
+        allow_payment_simulation: true,
+        port: 8080,
+        cors_origin: "https://gpt.empirex.org".to_string(),
+        max_purchase_retries: 3,
+        retry_backoff_ms: 1000,
+        cookie_secure: true,
+        admin_email: None,
+        admin_password: None,
+        admin_name: "Admin".to_string(),
+    };
+    let errs = insecure_cfg
+        .validate_production()
+        .expect_err("insecure prod config must fail validation");
+    assert_eq!(errs.len(), 4);
+
+    // Valid production config passes
+    let valid_cfg = AppConfig {
+        resell_token: SecretString::new("ctv_live_token_example_for_validation_test"),
+        app_secret: SecretString::new("a".repeat(64)),
+        payment_webhook_secret: SecretString::new("b".repeat(64)),
+        allow_payment_simulation: false,
+        ..insecure_cfg
+    };
+    assert!(valid_cfg.validate_production().is_ok());
+
+    // 2. Production DB without ADMIN_EMAIL/PASSWORD never seeds weak demo accounts
+    let empty_prod_pool = api_gpt_backend::db::init_db("sqlite::memory:", false, None)
+        .await
+        .expect("init empty prod db");
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
+        .fetch_one(&empty_prod_pool)
+        .await
+        .expect("count users");
+    assert_eq!(count, 0, "production DB must not seed demo accounts");
+
+    // 3. Production DB with ADMIN_EMAIL/PASSWORD bootstraps only that admin
+    let bootstrapped_pool = api_gpt_backend::db::init_db(
+        "sqlite::memory:",
+        false,
+        Some(("boss@empirex.org", "StrongProdPass123!", "Chủ Shop")),
+    )
+    .await
+    .expect("init bootstrapped prod db");
+    let users: Vec<(String, String)> =
+        sqlx::query_as("SELECT email, role FROM users ORDER BY email")
+            .fetch_all(&bootstrapped_pool)
+            .await
+            .expect("fetch users");
+    assert_eq!(
+        users,
+        vec![("boss@empirex.org".to_string(), "admin".to_string())]
+    );
 }

@@ -28,12 +28,17 @@ flowchart LR
 
 ```text
 API-GPT/
-├── backend/              # Máy chủ Rust Axum, SQLx SQLite, Resell Client, Mock Server & bộ test tích hợp
-├── frontend/             # Ứng dụng Next.js (App Router, TypeScript, Tailwind CSS, shadcn/ui)
+├── backend/              # Máy chủ Rust Axum, SQLx SQLite, Resell Client, Mock Server & 24 kiểm thử tự động
+├── frontend/             # Ứng dụng Next.js (App Router, shadcn/ui, giao diện Console Sidebar Light/Dark chuẩn ChatGPT)
+│   └── public/brand/     # Bộ nhận diện collab EMPIRE X × GPT (SVG/PNG sáng-tối & biểu tượng vuông)
+├── docker/
+│   └── entrypoint.sh     # Script khởi chạy đồng thời Rust (:8080) + Next.js standalone (:3000) trong 1 container
 ├── docs/
-│   └── SETUP.md          # Sổ tay vận hành, bảo mật Production, định dạng HMAC webhook & xử lý sự cố
+│   └── SETUP.md          # Sổ tay vận hành, bảo mật Production, triển khai Dokploy, HMAC webhook & xử lý sự cố
 ├── scripts/
 │   └── dev.ps1           # Script PowerShell kiểm tra .env và khởi chạy nhanh môi trường Mock Mode
+├── Dockerfile            # Build đa tầng Production (Rust release + Next.js standalone) cho Docker / Dokploy
+├── .dockerignore         # Loại trừ target, SQLite db, node_modules, .next và .env khỏi build context
 ├── .env.example          # Mẫu biến môi trường an toàn (RESELL_TOKEN để trống)
 ├── .gitignore            # Loại trừ target, SQLite db, node_modules, .next, .env và log
 └── README.md             # Tài liệu tổng quan & hướng dẫn sử dụng
@@ -71,9 +76,12 @@ Mở `.env` và kiểm tra các biến chính:
 | `DATABASE_URL` | `sqlite://data/shop.db?mode=rwc` | Chuỗi kết nối SQLite (lưu tại `backend/data/shop.db`) |
 | `APP_SECRET` | *(tự tạo chuỗi mạnh)* | Khóa bí mật ký session cookie |
 | `PAYMENT_WEBHOOK_SECRET` | *(tự tạo chuỗi mạnh)* | Khóa bí mật xác thực chữ ký HMAC-SHA256 của webhook thanh toán |
-| `ALLOW_PAYMENT_SIMULATION` | `true` | Bật nút giả lập thanh toán trong sandbox; đặt `false` trên Production |
-| `PORT` | `8080` | Cổng lắng nghe của Rust backend |
-| `CORS_ORIGIN` | `http://localhost:3000` | Origin được phép truy cập backend |
+| `ALLOW_PAYMENT_SIMULATION` | `true` | Bật nút giả lập thanh toán trong sandbox; **bắt buộc `false`** trên Production |
+| `COOKIE_SECURE` | `false` | Bật cờ `Secure` cho session cookie; **bắt buộc `true`** khi chạy HTTPS / Dokploy |
+| `ADMIN_EMAIL` | *(để trống)* | Email tài khoản quản trị CTV khởi tạo lần đầu khi `RESELL_MOCK_MODE=false` |
+| `ADMIN_PASSWORD` | *(để trống)* | Mật khẩu tài khoản quản trị lần đầu (`>= 8` ký tự) khi `RESELL_MOCK_MODE=false` |
+| `PORT` | `8080` | Cổng lắng nghe của Rust backend (khi chạy cục bộ) |
+| `CORS_ORIGIN` | `http://localhost:3000` | Origin được phép truy cập backend (đặt `https://<ten-mien>` trên Production) |
 | `BACKEND_URL` | `http://127.0.0.1:8080` | Địa chỉ backend để Next.js proxy `/api/*` |
 
 Tạo khóa ngẫu nhiên 32 byte cho `APP_SECRET` và `PAYMENT_WEBHOOK_SECRET`:
@@ -100,7 +108,7 @@ openssl rand -hex 32
 | `RESELL_TOKEN` | Để trống | Bắt buộc điền khóa API CTV thật trên server |
 | `ALLOW_PAYMENT_SIMULATION` | `true` | **Bắt buộc `false`** |
 | Giao dịch tới InfinityAPI | Chạy Mock Server cục bộ, **không mua/hoàn tiền thật** | Gọi thật tới `RESELL_API_BASE_URL` |
-| Tài khoản mẫu có sẵn | `admin@apigpt.local` / `Admin123!` và `customer@apigpt.local` / `Customer123!` | Không sử dụng tài khoản mẫu; thiết lập tài khoản thật |
+| Tài khoản mẫu có sẵn | Tự động tạo `admin@apigpt.local` / `Admin123!` và `customer@apigpt.local` / `Customer123!` | **Không tạo tài khoản mẫu**; khởi tạo duy nhất admin thật từ `ADMIN_EMAIL`/`ADMIN_PASSWORD` và từ chối khởi động nếu thiếu bí mật mạnh |
 
 ---
 
@@ -179,10 +187,10 @@ Truy cập cửa hàng tại `http://localhost:3000` và bảng điều khiển 
 Toàn bộ bộ kiểm thử tích hợp của backend chạy trên **Mock InfinityAPI Resell Server nội bộ** (cổng cục bộ ngẫu nhiên) — **tuyệt đối không phát sinh yêu cầu mua hàng hay hoàn tiền thật tới InfinityAPI**.
 
 ```powershell
-# Kiểm thử toàn bộ 16 kịch bản tích hợp + kiểm tra tĩnh Rust (Windows / Linux / macOS)
+# Kiểm thử toàn bộ 24 bài kiểm thử (4 unit + 20 integration) + kiểm tra tĩnh Rust
 cd backend
 cargo test
-cargo clippy --all-targets
+cargo clippy --all-targets -- -D warnings
 ```
 
 ```powershell
@@ -192,16 +200,26 @@ npm run lint
 npm run build
 ```
 
-Bộ kiểm thử tích hợp (`backend/tests/integration_tests.rs`) bao phủ đầy đủ 16 kịch bản trọng yếu: mua hàng & kiểm tra đối chiếu trường phản hồi, `PRICE_CHANGED`, `OUT_OF_STOCK` / `PRODUCT_UNAVAILABLE`, `INSUFFICIENT_BALANCE` (cả báo giá lẫn đặt hàng), webhook trùng lặp & đồng thời, phục hồi sau gián đoạn (`pending_reconciliation`, `payment-status`, `by-request`, retry an toàn 404 `ORDER_NOT_FOUND`), HTTP `429` (`Retry-After`) & HTTP `410` dừng giao tự động, phân quyền RBAC khách hàng/admin, từ chối hoàn tiền chưa xác nhận (`confirmed: false`), `409 REFUND_CHANGED`, `409 REFUND_CONFLICT` & phục hồi cùng UUID, hoàn tiền `review` (`pending`), `rejected`, `auto` (`approved` + đối soát `resell_refund`), `403 REFUND_DISABLED`, `409 REFUND_UNAVAILABLE`, chặn tìm kiếm bằng khóa đầy đủ (`400`) và bảo toàn `key_id` chuỗi lớn (`"9007199254740993"`).
+Bộ kiểm thử tự động (`backend/tests/integration_tests.rs`, **24/24 đạt**) bao phủ đầy đủ 16 kịch bản InfinityAPI Resell trọng yếu + 4 kịch bản console & bảo mật Production: mua hàng & kiểm tra đối chiếu trường phản hồi, `PRICE_CHANGED`, `OUT_OF_STOCK` / `PRODUCT_UNAVAILABLE`, `INSUFFICIENT_BALANCE` (cả báo giá lẫn đặt hàng), webhook trùng lặp & đồng thời, phục hồi sau gián đoạn (`pending_reconciliation`, `payment-status`, `by-request`, retry an toàn 404 `ORDER_NOT_FOUND`), HTTP `429` (`Retry-After`) & HTTP `410` dừng giao tự động, phân quyền RBAC khách hàng/admin, từ chối hoàn tiền chưa xác nhận (`confirmed: false`), `409 REFUND_CHANGED`, `409 REFUND_CONFLICT` & phục hồi cùng UUID, hoàn tiền `review` (`pending`), `rejected`, `auto` (`approved` + đối soát `resell_refund`), `403 REFUND_DISABLED`, `409 REFUND_UNAVAILABLE`, chặn tìm kiếm bằng khóa đầy đủ (`400`), bảo toàn `key_id` chuỗi lớn (`"9007199254740993"`), 4 API người dùng (`GET /api/me/keys`, `GET /api/me/dashboard`, `PATCH /api/auth/profile`, `POST /api/auth/change-password`), và cơ chế chặn khởi động Production khi thiếu cấu hình bảo mật / không seed tài khoản mẫu.
+
+### Triển khai nhanh bằng Docker / Dokploy (1 container)
+
+Dự án đi kèm [Dockerfile](Dockerfile) đa tầng gom sẵn Rust release (`:8080` nội bộ) và Next.js standalone (`:3000` public):
+
+- **Builder**: `Dockerfile` | **Docker File**: `Dockerfile` | **Context Path**: `.`
+- **Container Port**: `3000` (bật HTTPS Let's Encrypt)
+- **Volume Mount**: gắn Docker Volume tên `api-gpt-data` vào Mount Path `/app/data` để bảo toàn SQLite `shop.db` qua các lần redeploy
+- **Environment**: điền `RESELL_TOKEN`, `APP_SECRET` (64 hex), `PAYMENT_WEBHOOK_SECRET` (64 hex), `CORS_ORIGIN=https://<ten-mien>`, `COOKIE_SECURE=true`, `RESELL_MOCK_MODE=false`, `ALLOW_PAYMENT_SIMULATION=false`, `ADMIN_EMAIL` và `ADMIN_PASSWORD` (xem chi tiết tại [docs/SETUP.md](docs/SETUP.md)).
 
 ---
 
 ## 5. Tổng quan tính năng & quy trình nghiệp vụ
 
-### 5.1. Luồng mua hàng cho khách hàng cuối
+### 5.1. Giao diện Console & Luồng mua hàng cho khách hàng cuối
 
+- **Giao diện Console Sidebar hợp nhất (Sáng / Tối chuẩn ChatGPT)**: Thanh điều hướng trái thu gọn được kèm bộ nhận diện **EMPIRE X × GPT**, nút chuyển **Sáng | Tối** ở chân sidebar, hộp thoại đăng nhập/đăng ký (`AuthDialog`) và đầy đủ các màn hình: Tổng quan (`/`), Mua gói khóa (`/shop` dạng workbench 2 cột chọn gói + báo giá trực tiếp), Khóa API của tôi (`/keys`), Đơn hàng (`/orders`, `/orders/[code]`), Thanh toán (`/checkout`), Hướng dẫn kết nối (`/docs`) và Cài đặt hồ sơ (`/profile`).
 - **Danh mục & Báo giá trực tiếp**: Chỉ cho phép đặt mua khi gói thỏa mãn `enabled && available` và số lượng là số nguyên trong khoảng `1 <= quantity <= min(max_quantity, 100)`. Mô tả gói hiển thị nguyên văn plain-text giữ đúng xuống dòng. Hệ thống luôn gọi báo giá mới nhất (`POST /products/{product_id}/quote`) trước thanh toán và thông báo rõ báo giá không giữ tồn kho.
-- **Bàn giao khóa & Hướng dẫn sử dụng**: Sau khi thanh toán được xác nhận hợp lệ, khách hàng nhận khóa ngay tại trang chi tiết đơn (`/orders/[code]`) và có thể xem lại bất cứ lúc nào trong lịch sử đơn của chính mình. Giao diện cung cấp:
+- **Bàn giao khóa & Hướng dẫn sử dụng**: Sau khi thanh toán được xác nhận hợp lệ, khách hàng nhận khóa ngay tại trang chi tiết đơn (`/orders/[code]`) cũng như quản lý tập trung tại `/keys` (`GET /api/me/keys`, tự động loại trừ các đơn bị dừng do HTTP `410`). Giao diện cung cấp:
   - **Base URL GPT**: `https://api.infinityapi.pro/v1`
   - Lưu ý rõ ràng: **thời hạn hiệu lực của khóa chỉ bắt đầu tính từ lần gọi API thành công đầu tiên**.
   - Mã mẫu sao chép nhanh cho `curl`, Python và Node.js.

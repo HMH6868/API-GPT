@@ -242,8 +242,8 @@ export default function ConsoleOverviewPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {/* Card 1: Highlighted Ocean Cobalt KPI */}
-            <div className="surface-cobalt-kpi flex flex-col justify-between rounded-xl border border-primary/40 p-5">
+            {/* Card 1: Highlighted Monochrome KPI */}
+            <div className="surface-cobalt-kpi flex flex-col justify-between rounded-xl border border-border dark:border-white/15 p-5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-white/85">
                   {user ? "Khóa đang sở hữu" : "Gói khả dụng"}

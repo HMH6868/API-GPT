@@ -200,7 +200,7 @@ export function AppShell({
                   "flex h-9 items-center rounded-lg border text-sm transition-[color,background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isCompact ? "justify-center px-0" : "gap-2.5 px-2.5",
                   active
-                    ? "bg-sidebar-accent border-primary/50 text-foreground font-medium"
+                    ? "bg-sidebar-accent border-border text-foreground font-medium"
                     : "border-transparent text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
                 )}
               >
@@ -243,7 +243,7 @@ export function AppShell({
                       "flex h-9 items-center rounded-lg border text-sm transition-[color,background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isCompact ? "justify-center px-0" : "gap-2.5 px-2.5",
                       active
-                        ? "bg-sidebar-accent border-primary/50 text-foreground font-medium"
+                        ? "bg-sidebar-accent border-border text-foreground font-medium"
                         : "border-transparent text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
                     )}
                   >

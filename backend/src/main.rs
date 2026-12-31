@@ -20,6 +20,14 @@ async fn main() {
         .init();
 
     let config = AppConfig::from_env();
+    if !config.resell_mock_mode {
+        if let Err(issues) = config.validate_production() {
+            for issue in &issues {
+                tracing::error!("Production configuration error: {issue}");
+            }
+            std::process::exit(1);
+        }
+    }
     let port = config.port;
     let mock_mode = config.resell_mock_mode;
 
@@ -56,6 +64,25 @@ async fn main() {
 }
 
 async fn shutdown_signal() {
-    let _ = tokio::signal::ctrl_c().await;
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        if let Ok(mut sig) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            sig.recv().await;
+        }
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = terminate => {},
+    }
     tracing::info!("Shutdown signal received, stopping server gracefully");
 }

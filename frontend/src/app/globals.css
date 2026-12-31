@@ -53,83 +53,83 @@
 }
 
 :root {
-  /* Light Ocean tokens */
-  --background: #F4F7FB;
-  --foreground: #0F172A;
+  /* ChatGPT Light neutral palette */
+  --background: #FFFFFF;
+  --foreground: #0D0D0D;
   --card: #FFFFFF;
-  --card-foreground: #0F172A;
+  --card-foreground: #0D0D0D;
   --popover: #FFFFFF;
-  --popover-foreground: #0F172A;
-  --primary: #0E6AD6;
+  --popover-foreground: #0D0D0D;
+  --primary: #0D0D0D;
   --primary-foreground: #FFFFFF;
-  --brand: #147CE5;
+  --brand: #10A37F;
   --brand-foreground: #FFFFFF;
-  --secondary: #E7EEF7;
-  --secondary-foreground: #0F172A;
-  --muted: #EDF2F8;
-  --muted-foreground: #52647C;
-  --accent: #E2EAF5;
-  --accent-foreground: #0F172A;
-  --destructive: #DC2626;
-  --positive: #15803D;
-  --warning: #B45309;
-  --border: rgba(15, 23, 42, 0.10);
-  --input: rgba(15, 23, 42, 0.16);
-  --ring: #0E6AD6;
-  --chart-1: #0E6AD6;
-  --chart-2: #64748B;
-  --chart-3: #15803D;
-  --chart-4: #94A3B8;
-  --chart-5: #CBD5E1;
+  --secondary: #F4F4F4;
+  --secondary-foreground: #0D0D0D;
+  --muted: #F4F4F4;
+  --muted-foreground: #5D5D5D;
+  --accent: #ECECEC;
+  --accent-foreground: #0D0D0D;
+  --destructive: #E02E2A;
+  --positive: #10A37F;
+  --warning: #D97706;
+  --border: rgba(13, 13, 13, 0.10);
+  --input: rgba(13, 13, 13, 0.16);
+  --ring: #0D0D0D;
+  --chart-1: #10A37F;
+  --chart-2: #0D0D0D;
+  --chart-3: #5D5D5D;
+  --chart-4: #9B9B9B;
+  --chart-5: #D4D4D4;
   --radius: 0.625rem;
-  --sidebar: #EDF2F8;
-  --sidebar-foreground: #0F172A;
-  --sidebar-primary: #0E6AD6;
+  --sidebar: #F9F9F9;
+  --sidebar-foreground: #0D0D0D;
+  --sidebar-primary: #0D0D0D;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E2EAF5;
-  --sidebar-accent-foreground: #0F172A;
-  --sidebar-border: rgba(15, 23, 42, 0.09);
-  --sidebar-ring: #0E6AD6;
+  --sidebar-accent: #ECECEC;
+  --sidebar-accent-foreground: #0D0D0D;
+  --sidebar-border: rgba(13, 13, 13, 0.08);
+  --sidebar-ring: #0D0D0D;
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
-  /* Ocean-Ink Dark Console tokens */
-  --background: #081222;
-  --foreground: #EEF4FC;
-  --card: #0F1E36;
-  --card-foreground: #EEF4FC;
-  --popover: #11223D;
-  --popover-foreground: #EEF4FC;
-  --primary: #147CE5;
-  --primary-foreground: #FFFFFF;
-  --brand: #1D8CF8;
+  /* ChatGPT Dark neutral palette (#212121 canvas, #171717 sidebar, #2A2A2A/#2F2F2F surfaces) */
+  --background: #212121;
+  --foreground: #ECECEC;
+  --card: #2A2A2A;
+  --card-foreground: #ECECEC;
+  --popover: #2F2F2F;
+  --popover-foreground: #ECECEC;
+  --primary: #FFFFFF;
+  --primary-foreground: #0D0D0D;
+  --brand: #10A37F;
   --brand-foreground: #FFFFFF;
-  --secondary: #152845;
-  --secondary-foreground: #EEF4FC;
-  --muted: #142540;
-  --muted-foreground: #8BA3C4;
-  --accent: #152B4A;
-  --accent-foreground: #EEF4FC;
-  --destructive: #F87171;
-  --positive: #34D399;
-  --warning: #FBBF24;
-  --border: rgba(148, 184, 232, 0.14);
-  --input: rgba(148, 184, 232, 0.22);
-  --ring: #1D8CF8;
-  --chart-1: #1D8CF8;
-  --chart-2: #64748B;
-  --chart-3: #34D399;
-  --chart-4: #475569;
-  --chart-5: #334155;
-  --sidebar: #0B172A;
-  --sidebar-foreground: #EEF4FC;
-  --sidebar-primary: #147CE5;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #152B4A;
-  --sidebar-accent-foreground: #EEF4FC;
-  --sidebar-border: rgba(148, 184, 232, 0.13);
-  --sidebar-ring: #1D8CF8;
+  --secondary: #2F2F2F;
+  --secondary-foreground: #ECECEC;
+  --muted: #2F2F2F;
+  --muted-foreground: #B4B4B4;
+  --accent: #2F2F2F;
+  --accent-foreground: #ECECEC;
+  --destructive: #EF4444;
+  --positive: #10A37F;
+  --warning: #F59E0B;
+  --border: rgba(255, 255, 255, 0.10);
+  --input: rgba(255, 255, 255, 0.16);
+  --ring: rgba(255, 255, 255, 0.35);
+  --chart-1: #10A37F;
+  --chart-2: #ECECEC;
+  --chart-3: #9B9B9B;
+  --chart-4: #5D5D5D;
+  --chart-5: #3A3A3A;
+  --sidebar: #171717;
+  --sidebar-foreground: #ECECEC;
+  --sidebar-primary: #FFFFFF;
+  --sidebar-primary-foreground: #0D0D0D;
+  --sidebar-accent: #2A2A2A;
+  --sidebar-accent-foreground: #ECECEC;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: rgba(255, 255, 255, 0.35);
 }
 
 @layer base {
@@ -169,10 +169,16 @@
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Single-hue ocean cobalt tone surface for highlighted KPI card */
+/* Highlighted monochrome KPI card matching ChatGPT contrast surface */
 .surface-cobalt-kpi {
-  background: linear-gradient(135deg, #0F7AE5 0%, #0A4DA2 100%);
+  background: linear-gradient(135deg, #1A1A1A 0%, #0D0D0D 100%);
   color: #FFFFFF;
+}
+
+.dark .surface-cobalt-kpi {
+  background: linear-gradient(135deg, #2F2F2F 0%, #262626 100%);
+  color: #ECECEC;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 @keyframes quiet-enter {
