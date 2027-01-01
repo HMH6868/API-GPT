@@ -332,3 +332,59 @@ export interface CustomerDashboardResponse {
   package_breakdown: PackageBreakdownItem[];
   recent_orders: CustomerOrder[];
 }
+
+export interface MockProductBrief {
+  product_id: string;
+  name: string;
+  millions: number;
+  validity_days: number;
+  wholesale_vnd: number;
+  retail_vnd: number;
+  stock: number;
+  enabled: boolean;
+  available: boolean;
+}
+
+export interface MockOrderBrief {
+  id: string;
+  request_id: string;
+  millions: number;
+  validity_days: number;
+  quantity: number;
+  wholesale_vnd: number;
+  debited_usd: number;
+  payment_status: string;
+  refunded_count: number;
+  refunded_vnd: number;
+  gone: boolean;
+  created_at: string;
+}
+
+export interface MockPendingRefundItem {
+  id: string;
+  request_id: string;
+  key_id: string;
+  order_id: string;
+  masked_key: string;
+  status: string;
+  mode: string;
+  amount_vnd: number;
+  amount_usd: number;
+  reason: string;
+  reject_reason?: string | null;
+  created_at: string;
+}
+
+export interface MockStateSnapshot {
+  mock_base_url: string;
+  balance_usd: number;
+  balance_vnd: number;
+  rate_vnd: number;
+  post_orders_count: number;
+  post_refunds_count: number;
+  queued_order_faults: string[];
+  queued_refund_faults: string[];
+  products: MockProductBrief[];
+  pending_refunds: MockPendingRefundItem[];
+  recent_orders: MockOrderBrief[];
+}

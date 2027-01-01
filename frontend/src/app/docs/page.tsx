@@ -135,7 +135,7 @@ export default function DocsPage() {
           </CardContent>
         </Card>
 
-        <div className="space-y-3">
+        <div className="deferred-section space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-medium text-foreground">
               Mã mẫu tích hợp nhanh

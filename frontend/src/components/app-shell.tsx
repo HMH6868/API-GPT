@@ -9,6 +9,7 @@ import {
   ClipboardList,
   CreditCard,
   ExternalLink,
+  FlaskConical,
   KeyRound,
   KeySquare,
   LayoutGrid,
@@ -44,10 +45,15 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import dynamic from "next/dynamic";
 import { BrandMark } from "@/components/brand-logo";
-import { CartSheet } from "@/components/cart-sheet";
 import { useApp } from "@/components/providers";
 import { formatUsd } from "@/lib/format";
+
+const CartSheet = dynamic(
+  () => import("@/components/cart-sheet").then((m) => m.CartSheet),
+  { ssr: false }
+);
 
 const SIDEBAR_STORAGE_KEY = "empirex-sidebar-collapsed";
 const sidebarListeners = new Set<() => void>();
@@ -141,6 +147,7 @@ export function AppShell({
     health,
     adminBalance,
     cart,
+    cartOpen,
     setCartOpen,
     openAuthDialog,
     logout,
@@ -170,25 +177,6 @@ export function AppShell({
               ? pathname === item.href
               : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
-            if (item.cta) {
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={onNavigate}
-                  title={isCompact ? item.label : undefined}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "my-0.5 flex h-9 items-center rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-[color,background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    isCompact ? "justify-center px-0" : "gap-2.5 px-2.5"
-                  )}
-                >
-                  <Icon className="size-4 shrink-0" strokeWidth={1.5} />
-                  {!isCompact && <span className="truncate">{item.label}</span>}
-                </Link>
-              );
-            }
-
             return (
               <Link
                 key={item.href}
@@ -212,6 +200,12 @@ export function AppShell({
                   strokeWidth={1.5}
                 />
                 {!isCompact && <span className="truncate">{item.label}</span>}
+                {!isCompact && item.cta && !active && (
+                  <span
+                    aria-hidden="true"
+                    className="ml-auto size-1.5 shrink-0 rounded-full bg-brand"
+                  />
+                )}
               </Link>
             );
           })}
@@ -225,7 +219,19 @@ export function AppShell({
               </p>
             )}
             <nav aria-label="Điều hướng quản trị CTV" className="flex flex-col gap-1">
-              {ADMIN_NAV.map((item) => {
+              {[
+                ...ADMIN_NAV,
+                ...(health?.mock_mode
+                  ? [
+                      {
+                        href: "/admin/sandbox",
+                        label: "Phòng test Mock",
+                        icon: FlaskConical,
+                        exact: false,
+                      } as const,
+                    ]
+                  : []),
+              ].map((item) => {
                 const Icon = item.icon;
                 const active = item.exact
                   ? pathname === item.href
@@ -319,13 +325,13 @@ export function AppShell({
         {/* Desktop Collapsible Sidebar */}
         <aside
           className={cn(
-            "hidden md:flex md:shrink-0 md:flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            "hidden md:sticky md:top-0 md:flex md:h-dvh md:shrink-0 md:flex-col md:overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
             collapsed ? "md:w-[68px]" : "md:w-[228px]"
           )}
         >
           <div
             className={cn(
-              "flex h-14 items-center border-b border-sidebar-border",
+              "flex h-14 shrink-0 items-center border-b border-sidebar-border",
               collapsed ? "justify-center px-2" : "justify-between px-3.5"
             )}
           >
@@ -342,13 +348,13 @@ export function AppShell({
             )}
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2.5">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5">
             {renderNavItems(collapsed)}
           </div>
 
           <div
             className={cn(
-              "border-t border-sidebar-border p-2.5",
+              "shrink-0 border-t border-sidebar-border p-2.5",
               collapsed
                 ? "flex flex-col items-center gap-1.5"
                 : "flex items-center gap-2"
@@ -385,7 +391,7 @@ export function AppShell({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="md:hidden size-9 shrink-0"
+                      className="md:hidden size-10 shrink-0"
                       aria-label="Mở thanh điều hướng"
                     />
                   }
@@ -453,7 +459,7 @@ export function AppShell({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-9 gap-1.5 px-2.5 text-foreground"
+                className="h-10 sm:h-9 gap-1.5 px-2.5 text-foreground"
                 aria-label={`Mở giỏ hàng (${cart.total_items} sản phẩm)`}
                 onClick={() => setCartOpen(true)}
               >
@@ -589,7 +595,7 @@ export function AppShell({
           <main
             id="main-content"
             className={cn(
-              "w-full flex-1 p-4 sm:p-5 lg:p-6",
+              "w-full flex-1 p-3.5 pb-24 sm:p-5 sm:pb-24 md:pb-6 lg:p-6",
               contentClassName
             )}
           >
@@ -598,7 +604,54 @@ export function AppShell({
         </div>
       </div>
 
-      <CartSheet />
+      {/* Mobile Bottom Navigation Bar (<= 5 primary tabs, >= 44px touch targets) */}
+      <nav
+        aria-label="Điều hướng nhanh di động"
+        className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur-sm pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-5 h-[58px] px-1">
+          {[
+            { href: "/", label: "Tổng quan", icon: LayoutGrid, exact: true },
+            { href: "/shop", label: "Mua gói", icon: ShoppingBag, exact: false },
+            { href: "/keys", label: "Khóa API", icon: KeyRound, exact: false },
+            { href: "/orders", label: "Đơn hàng", icon: ReceiptText, exact: false },
+            isAdmin
+              ? { href: "/admin", label: "Quản trị", icon: ShieldCheck, exact: false }
+              : { href: "/profile", label: "Hồ sơ", icon: User, exact: false },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = tab.exact
+              ? pathname === tab.href
+              : pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex flex-col items-center justify-center gap-0.5 rounded-lg min-h-[44px] text-[11px] font-medium transition-colors duration-150",
+                  active
+                    ? "text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex h-7 w-10 items-center justify-center rounded-full transition-colors duration-150",
+                    active ? "bg-secondary text-foreground" : "text-muted-foreground"
+                  )}
+                >
+                  <Icon className="size-4" strokeWidth={1.6} />
+                </span>
+                <span className="truncate max-w-full px-0.5">{tab.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+
+      {cartOpen && <CartSheet />}
     </>
   );
 }

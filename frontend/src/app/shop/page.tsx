@@ -307,7 +307,7 @@ export default function ShopCatalogPage() {
       title="Mua gói khóa"
       subtitle="Chọn gói hạn mức token, kiểm tra báo giá trực tiếp và đặt mua ngay"
     >
-      <div className="space-y-5 animate-quiet-enter">
+      <div className="space-y-5 pb-4 lg:pb-0 animate-quiet-enter">
         {/* Compact Top Filter & Endpoint Toolbar */}
         <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-1 flex-wrap items-center gap-2.5">
@@ -450,7 +450,7 @@ export default function ShopCatalogPage() {
                 </span>{" "}
                 gói khóa
               </span>
-              <span>Chọn một gói để xem báo giá trực tiếp ở bảng bên phải</span>
+              <span>Chọn một gói để cập nhật báo giá trực tiếp</span>
             </div>
 
             {loading ? (
@@ -619,7 +619,10 @@ export default function ShopCatalogPage() {
           </section>
 
           {/* Right: Sticky Live Quote & Order Configurator */}
-          <aside className="lg:col-span-4 lg:sticky lg:top-20">
+          <aside
+            id="shop-configurator"
+            className="scroll-mt-20 lg:col-span-4 lg:sticky lg:top-20"
+          >
             <Card className="rounded-xl border border-border bg-card py-0 ring-0">
               <CardHeader className="border-b border-border p-5">
                 <div className="flex items-start justify-between gap-3">
@@ -728,7 +731,7 @@ export default function ShopCatalogPage() {
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="size-9 rounded-r-none"
+                            className="size-10 sm:size-9 rounded-r-none"
                             aria-label="Giảm số lượng"
                             disabled={clampedQty <= 1}
                             onClick={() =>
@@ -749,13 +752,13 @@ export default function ShopCatalogPage() {
                                 clampQuantity(Number.parseInt(digits, 10), maxQty)
                               );
                             }}
-                            className="h-9 w-12 bg-transparent text-center font-mono text-sm tabular-nums text-foreground focus:outline-none"
+                            className="h-10 sm:h-9 w-12 bg-transparent text-center font-mono text-sm tabular-nums text-foreground focus:outline-none"
                           />
                           <Button
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="size-9 rounded-l-none"
+                            className="size-10 sm:size-9 rounded-l-none"
                             aria-label="Tăng số lượng"
                             disabled={clampedQty >= maxQty}
                             onClick={() =>
@@ -776,7 +779,7 @@ export default function ShopCatalogPage() {
                             type="button"
                             onClick={() => setQuantity(preset)}
                             className={cn(
-                              "h-7 rounded-md border px-2.5 font-mono text-xs tabular-nums transition-colors duration-150",
+                              "h-8 sm:h-7 min-w-10 rounded-md border px-2.5 font-mono text-xs tabular-nums transition-colors duration-150",
                               clampedQty === preset
                                 ? "border-primary bg-primary/12 font-medium text-primary"
                                 : "border-border bg-card text-muted-foreground hover:text-foreground"
@@ -896,6 +899,47 @@ export default function ShopCatalogPage() {
             </Card>
           </aside>
         </div>
+
+        {/* Mobile / Tablet Sticky Action Bar (scoped to main column, never overlaps sidebar) */}
+        {selectedProduct && (
+          <div className="sticky bottom-[calc(66px+env(safe-area-inset-bottom))] md:bottom-3 z-30 rounded-xl border border-border bg-card/95 px-3.5 py-2.5 shadow-lg backdrop-blur-sm lg:hidden">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-xs text-muted-foreground">
+                  {formatMillions(selectedProduct.millions)} · {selectedProduct.validity_days} ngày × {clampedQty}
+                </p>
+                <p className="font-mono text-base font-medium tabular-nums text-foreground">
+                  {formatVnd(effectiveTotalRetail)}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-10 px-3 text-xs"
+                  onClick={() => {
+                    document
+                      .getElementById("shop-configurator")
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                >
+                  Cấu hình
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-10 gap-1.5 px-4 text-xs"
+                  disabled={!canProceed || adding}
+                  onClick={handleBuyNow}
+                >
+                  <span>Mua ngay</span>
+                  <ArrowRight className="size-3.5" strokeWidth={1.5} />
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </AppShell>
   );

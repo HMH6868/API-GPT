@@ -93,6 +93,7 @@ export default function CustomerOrdersPage() {
             type="button"
             variant="outline"
             size="sm"
+            aria-label="Làm mới danh sách đơn hàng"
             className="h-9 gap-1.5"
             disabled={loading}
             onClick={() => void loadOrders()}
@@ -163,7 +164,64 @@ export default function CustomerOrdersPage() {
             </div>
           </Card>
         ) : (
-          <Card className="overflow-hidden rounded-xl border border-border bg-card py-0 ring-0">
+          <>
+            {/* Mobile Order Cards (< md) */}
+            <div className="space-y-3 md:hidden">
+              {orders.map((order) => {
+                const statusMeta = getOrderStatusMeta(
+                  order.status,
+                  order.delivery_halted
+                );
+                return (
+                  <Card
+                    key={order.order_code}
+                    className="rounded-xl border border-border bg-card p-4 space-y-3 ring-0"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-mono text-xs font-medium text-foreground">
+                          {order.order_code}
+                        </p>
+                        <p className="mt-1 text-sm font-medium text-foreground">
+                          {order.product_name}
+                        </p>
+                        <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+                          {formatMillions(order.millions)} · {order.validity_days} ngày × {order.quantity}
+                        </p>
+                      </div>
+                      <StatusIndicator
+                        label={statusMeta.label}
+                        tone={statusMeta.tone}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+                      <div className="font-mono tabular-nums">
+                        <p className="text-sm font-medium text-foreground">
+                          {formatVnd(order.retail_total_vnd)}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {formatDateTime(order.created_at)}
+                        </p>
+                      </div>
+                      <Link
+                        href={`/orders/${encodeURIComponent(order.order_code)}`}
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "h-10 gap-1.5 px-3.5 text-xs"
+                        )}
+                      >
+                        <span>Mở đơn</span>
+                        <ArrowRight className="size-3.5" strokeWidth={1.5} />
+                      </Link>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+
+            {/* Desktop Order Table (>= md) */}
+            <Card className="hidden md:block overflow-hidden rounded-xl border border-border bg-card py-0 ring-0">
             <Table aria-label="Danh sách đơn hàng của tôi">
               <TableHeader>
                 <TableRow className="bg-secondary/30 hover:bg-secondary/30">
@@ -228,6 +286,7 @@ export default function CustomerOrdersPage() {
               </TableBody>
             </Table>
           </Card>
+          </>
         )}
       </div>
     </AppShell>

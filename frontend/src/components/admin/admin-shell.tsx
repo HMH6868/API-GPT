@@ -36,6 +36,12 @@ function getAdminPageMeta(pathname: string): { title: string; subtitle: string }
       subtitle: "Theo dõi yêu cầu hoàn tiền và đối khớp giao dịch ví resell_refund",
     };
   }
+  if (pathname.startsWith("/admin/sandbox")) {
+    return {
+      title: "Phòng test Mock API",
+      subtitle: "Mô phỏng phản hồi InfinityAPI Resell, bơm lỗi, duyệt hoàn tiền và kiểm thử end-to-end",
+    };
+  }
   return {
     title: "Tổng quan CTV",
     subtitle: "Số dư ví InfinityAPI, doanh thu bán lẻ, chi phí nhập và đơn cần đối soát",

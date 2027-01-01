@@ -10,6 +10,7 @@ import type {
   CustomerOrder,
   CustomerProduct,
   HealthResponse,
+  MockStateSnapshot,
   PaginatedResponse,
   ResellBalance,
   ResellKeyItem,
@@ -518,4 +519,88 @@ export async function reconcileAdminRefund(
     refund_id: rec.refund_id != null ? String(rec.refund_id) : null,
     order_id: rec.order_id != null ? String(rec.order_id) : null,
   };
+}
+
+// ============================================================================
+// Admin Interactive Mock Lab Controls (RESELL_MOCK_MODE=true only)
+// ============================================================================
+
+export async function getMockState(): Promise<MockStateSnapshot> {
+  return apiRequest<MockStateSnapshot>("/api/admin/mock/state");
+}
+
+export async function queueMockOrderFault(
+  fault: string
+): Promise<MockStateSnapshot> {
+  return apiRequest<MockStateSnapshot>("/api/admin/mock/order-fault", {
+    method: "POST",
+    body: JSON.stringify({ fault }),
+  });
+}
+
+export async function queueMockRefundFault(
+  fault: string
+): Promise<MockStateSnapshot> {
+  return apiRequest<MockStateSnapshot>("/api/admin/mock/refund-fault", {
+    method: "POST",
+    body: JSON.stringify({ fault }),
+  });
+}
+
+export async function setMockBalance(
+  balanceUsd: number
+): Promise<MockStateSnapshot> {
+  return apiRequest<MockStateSnapshot>("/api/admin/mock/balance", {
+    method: "POST",
+    body: JSON.stringify({ balance_usd: balanceUsd }),
+  });
+}
+
+export async function updateMockProduct(payload: {
+  product_id: string;
+  wholesale_vnd?: number;
+  stock?: number;
+  enabled?: boolean;
+  available?: boolean;
+}): Promise<MockStateSnapshot> {
+  return apiRequest<MockStateSnapshot>("/api/admin/mock/product", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function toggleMockOrderGone(
+  supplierOrderId: string,
+  gone: boolean
+): Promise<MockStateSnapshot> {
+  return apiRequest<MockStateSnapshot>(
+    `/api/admin/mock/orders/${encodeURIComponent(supplierOrderId)}/gone`,
+    {
+      method: "POST",
+      body: JSON.stringify({ gone }),
+    }
+  );
+}
+
+export async function reviewMockRefund(
+  refundId: string,
+  action: "approve" | "reject",
+  rejectReason?: string
+): Promise<{ state: MockStateSnapshot }> {
+  return apiRequest<{ state: MockStateSnapshot }>(
+    `/api/admin/mock/refunds/${encodeURIComponent(refundId)}/review`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        action,
+        reject_reason: rejectReason,
+      }),
+    }
+  );
+}
+
+export async function resetMockState(): Promise<MockStateSnapshot> {
+  return apiRequest<MockStateSnapshot>("/api/admin/mock/reset", {
+    method: "POST",
+  });
 }

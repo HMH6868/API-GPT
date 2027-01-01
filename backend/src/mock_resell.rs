@@ -7,7 +7,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{Duration, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 use tokio::sync::RwLock;
@@ -567,6 +567,307 @@ impl MockResellData {
     pub fn balance_vnd(&self) -> i64 {
         (self.balance_usd * self.rate_vnd as f64).round() as i64
     }
+
+    /// Resets mock server state back to initial seeded packages, balance, keys, and orders.
+    pub fn reset(&mut self) {
+        let token = self.expected_token.clone();
+        *self = Self::new(token);
+    }
+
+    /// Approves or rejects a `pending` `review`-mode refund, updating wallet `resell_refund`
+    /// ledger, key status, and order `refunded_count`/`refunded_vnd`.
+    pub fn resolve_pending_refund(
+        &mut self,
+        refund_id: &str,
+        approve: bool,
+        reject_reason: Option<String>,
+    ) -> Result<ResellRefundItem, String> {
+        let now = Utc::now().to_rfc3339();
+        let idx = self
+            .refunds
+            .iter()
+            .position(|r| r.refund_id == refund_id || r.request_id == refund_id)
+            .ok_or_else(|| "Không tìm thấy yêu cầu hoàn tiền".to_string())?;
+
+        if self.refunds[idx].status != "pending" {
+            return Err(format!(
+                "Khoản hoàn đang ở trạng thái '{}', chỉ duyệt/từ chối được khoản 'pending'",
+                self.refunds[idx].status
+            ));
+        }
+
+        let key_id = self.refunds[idx].key_id.clone();
+        let order_id = self.refunds[idx].order_id.clone();
+        let masked_key = self.refunds[idx].masked_key.clone();
+        let amount_vnd = self.refunds[idx].amount_vnd;
+        let amount_usd = self.refunds[idx].amount_usd;
+
+        if approve {
+            self.refunds[idx].status = "approved".to_string();
+            self.refunds[idx].reject_reason = None;
+            self.refunds[idx].updated_at = Some(now.clone());
+
+            self.balance_usd = round8(self.balance_usd + amount_usd);
+            let balance_after = self.balance_usd;
+
+            if let Some(key) = self.keys.iter_mut().find(|k| k.key_id == key_id) {
+                key.status = "refunded".to_string();
+                key.pending_id = None;
+            }
+            if let Some(ord) = self.orders.iter_mut().find(|o| o.id == order_id) {
+                ord.refunded_count += 1;
+                ord.refunded_vnd += amount_vnd;
+            }
+
+            self.wallet_transactions.insert(
+                0,
+                ResellWalletTransaction {
+                    id: new_uuid_v4(),
+                    tx_type: "resell_refund".to_string(),
+                    order_id: Some(order_id),
+                    amount_usd,
+                    amount_vnd,
+                    balance_after_usd: balance_after,
+                    description: format!("Hoàn tiền khóa {masked_key} (duyệt review)"),
+                    created_at: now,
+                },
+            );
+        } else {
+            self.refunds[idx].status = "rejected".to_string();
+            self.refunds[idx].reject_reason = Some(
+                reject_reason
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "Quản trị viên InfinityAPI từ chối yêu cầu hoàn".to_string()),
+            );
+            self.refunds[idx].updated_at = Some(now);
+
+            if let Some(key) = self.keys.iter_mut().find(|k| k.key_id == key_id) {
+                key.status = if key.tokens_used > 0 {
+                    "active".to_string()
+                } else {
+                    "unused".to_string()
+                };
+                key.pending_id = None;
+            }
+        }
+
+        Ok(self.refunds[idx].clone())
+    }
+
+    pub fn snapshot(&self, base_url: &str) -> MockStateSnapshot {
+        let products = self
+            .products
+            .iter()
+            .map(|p| MockProductBrief {
+                product_id: p.canonical_id(),
+                name: p.name.clone(),
+                millions: p.millions,
+                validity_days: p.validity_days,
+                wholesale_vnd: p.wholesale_vnd,
+                retail_vnd: p.retail_vnd,
+                stock: p.stock,
+                enabled: p.enabled,
+                available: p.available,
+            })
+            .collect();
+
+        let orders = self
+            .orders
+            .iter()
+            .take(15)
+            .map(|o| MockOrderBrief {
+                id: o.id.clone(),
+                request_id: o.request_id.clone(),
+                millions: o.millions,
+                validity_days: o.validity_days,
+                quantity: o.quantity,
+                wholesale_vnd: o.wholesale_vnd,
+                debited_usd: o.debited_usd,
+                payment_status: o.payment_status.clone(),
+                refunded_count: o.refunded_count,
+                refunded_vnd: o.refunded_vnd,
+                gone: self.gone_orders.contains(&o.id) || self.gone_orders.contains(&o.request_id),
+                created_at: o.created_at.clone(),
+            })
+            .collect();
+
+        let pending_refunds = self
+            .refunds
+            .iter()
+            .filter(|r| r.status == "pending")
+            .cloned()
+            .collect();
+
+        MockStateSnapshot {
+            mock_base_url: base_url.to_string(),
+            balance_usd: self.balance_usd,
+            balance_vnd: self.balance_vnd(),
+            rate_vnd: self.rate_vnd,
+            post_orders_count: self.post_orders_calls.len(),
+            post_refunds_count: self.post_refunds_calls.len(),
+            queued_order_faults: self.order_faults.iter().map(describe_order_fault).collect(),
+            queued_refund_faults: self
+                .refund_faults
+                .iter()
+                .map(describe_refund_fault)
+                .collect(),
+            products,
+            pending_refunds,
+            recent_orders: orders,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct MockProductBrief {
+    pub product_id: String,
+    pub name: String,
+    pub millions: i64,
+    pub validity_days: i64,
+    pub wholesale_vnd: i64,
+    pub retail_vnd: i64,
+    pub stock: i64,
+    pub enabled: bool,
+    pub available: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct MockOrderBrief {
+    pub id: String,
+    pub request_id: String,
+    pub millions: i64,
+    pub validity_days: i64,
+    pub quantity: i64,
+    pub wholesale_vnd: i64,
+    pub debited_usd: f64,
+    pub payment_status: String,
+    pub refunded_count: i64,
+    pub refunded_vnd: i64,
+    pub gone: bool,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct MockStateSnapshot {
+    pub mock_base_url: String,
+    pub balance_usd: f64,
+    pub balance_vnd: i64,
+    pub rate_vnd: i64,
+    pub post_orders_count: usize,
+    pub post_refunds_count: usize,
+    pub queued_order_faults: Vec<String>,
+    pub queued_refund_faults: Vec<String>,
+    pub products: Vec<MockProductBrief>,
+    pub pending_refunds: Vec<ResellRefundItem>,
+    pub recent_orders: Vec<MockOrderBrief>,
+}
+
+pub fn describe_order_fault(fault: &MockOrderFault) -> String {
+    match fault {
+        MockOrderFault::FailBeforeDebit500 => "500 trước trừ tiền (retry 404)".to_string(),
+        MockOrderFault::FailAfterDebit500 => "500 sau khi trừ tiền (đối soát paid)".to_string(),
+        MockOrderFault::TruncatedBodyAfterDebit => "Đứt gói JSON sau trừ tiền".to_string(),
+        MockOrderFault::HttpError {
+            status,
+            reason,
+            retry_after_secs,
+            ..
+        } => {
+            if let Some(ra) = retry_after_secs {
+                format!("HTTP {status} {reason} (Retry-After: {ra}s)")
+            } else {
+                format!("HTTP {status} {reason}")
+            }
+        }
+    }
+}
+
+pub fn describe_refund_fault(fault: &MockRefundFault) -> String {
+    match fault {
+        MockRefundFault::FailBeforeRecord500 => "500 trước khi ghi nhận hoàn".to_string(),
+        MockRefundFault::FailAfterRecord500 => "500 sau khi ghi nhận hoàn (đối soát)".to_string(),
+        MockRefundFault::HttpError { status, reason, .. } => format!("HTTP {status} {reason}"),
+    }
+}
+
+pub fn parse_order_fault(code: &str) -> Option<MockOrderFault> {
+    match code.trim().to_ascii_lowercase().as_str() {
+        "fail_before_debit_500" => Some(MockOrderFault::FailBeforeDebit500),
+        "fail_after_debit_500" => Some(MockOrderFault::FailAfterDebit500),
+        "truncated_after_debit" => Some(MockOrderFault::TruncatedBodyAfterDebit),
+        "price_changed" => Some(MockOrderFault::HttpError {
+            status: 409,
+            reason: "PRICE_CHANGED".to_string(),
+            message: "Giá nhập của gói khóa đã thay đổi, cần báo giá lại".to_string(),
+            retry_after_secs: None,
+        }),
+        "out_of_stock" => Some(MockOrderFault::HttpError {
+            status: 409,
+            reason: "OUT_OF_STOCK".to_string(),
+            message: "Kho tạm hết khóa cho gói này".to_string(),
+            retry_after_secs: None,
+        }),
+        "product_unavailable" => Some(MockOrderFault::HttpError {
+            status: 409,
+            reason: "PRODUCT_UNAVAILABLE".to_string(),
+            message: "Gói khóa hiện đang tạm ngừng mở bán".to_string(),
+            retry_after_secs: None,
+        }),
+        "insufficient_balance" => Some(MockOrderFault::HttpError {
+            status: 402,
+            reason: "INSUFFICIENT_BALANCE".to_string(),
+            message: "Số dư ví USD của đại lý không đủ".to_string(),
+            retry_after_secs: None,
+        }),
+        "order_conflict" => Some(MockOrderFault::HttpError {
+            status: 409,
+            reason: "ORDER_CONFLICT".to_string(),
+            message: "Xung đột request_id với đơn hàng trước đó".to_string(),
+            retry_after_secs: None,
+        }),
+        "order_keys_unavailable" => Some(MockOrderFault::HttpError {
+            status: 409,
+            reason: "ORDER_KEYS_UNAVAILABLE".to_string(),
+            message: "Không thể truy xuất danh sách khóa của đơn cũ".to_string(),
+            retry_after_secs: None,
+        }),
+        "rate_limit_429" => Some(MockOrderFault::HttpError {
+            status: 429,
+            reason: "RATE_LIMITED".to_string(),
+            message: "Vượt hạn mức tốc độ 1.200 req/giây".to_string(),
+            retry_after_secs: Some(2),
+        }),
+        _ => None,
+    }
+}
+
+pub fn parse_refund_fault(code: &str) -> Option<MockRefundFault> {
+    match code.trim().to_ascii_lowercase().as_str() {
+        "fail_before_record_500" => Some(MockRefundFault::FailBeforeRecord500),
+        "fail_after_record_500" => Some(MockRefundFault::FailAfterRecord500),
+        "refund_changed" => Some(MockRefundFault::HttpError {
+            status: 409,
+            reason: "REFUND_CHANGED".to_string(),
+            message: "Mức dùng token hoặc số tiền hoàn vừa thay đổi, vui lòng báo giá lại".to_string(),
+        }),
+        "refund_unavailable" => Some(MockRefundFault::HttpError {
+            status: 409,
+            reason: "REFUND_UNAVAILABLE".to_string(),
+            message: "Khóa không còn đủ điều kiện hoàn tiền".to_string(),
+        }),
+        "refund_conflict" => Some(MockRefundFault::HttpError {
+            status: 409,
+            reason: "REFUND_CONFLICT".to_string(),
+            message: "Yêu cầu hoàn tiền bị xung đột với request_id gốc".to_string(),
+        }),
+        "refund_disabled" => Some(MockRefundFault::HttpError {
+            status: 403,
+            reason: "REFUND_DISABLED".to_string(),
+            message: "Tính năng hoàn tiền đang tắt trên tài khoản CTV".to_string(),
+        }),
+        _ => None,
+    }
 }
 
 pub type SharedMockResellState = Arc<RwLock<MockResellData>>;
@@ -620,9 +921,210 @@ pub fn build_mock_router(state: SharedMockResellState) -> Router {
         .route("/keys", get(mock_list_keys))
         .route("/keys/{key_id}", get(mock_get_key_quote))
         .route("/refunds", post(mock_create_refund).get(mock_list_refunds))
+        .with_state(state.clone());
+
+    let control = Router::new()
+        .route("/state", get(ctrl_get_state))
+        .route("/order-fault", post(ctrl_order_fault))
+        .route("/refund-fault", post(ctrl_refund_fault))
+        .route("/balance", post(ctrl_set_balance))
+        .route("/product", post(ctrl_update_product))
+        .route("/orders/{id}/gone", post(ctrl_toggle_gone))
+        .route("/refunds/{id}/review", post(ctrl_review_refund))
+        .route("/reset", post(ctrl_reset))
         .with_state(state);
 
-    Router::new().nest("/api/v1/resell-api", api)
+    Router::new()
+        .nest("/api/v1/resell-api", api)
+        .nest("/_mock", control)
+}
+
+#[derive(Debug, Deserialize)]
+struct CtrlFaultBody {
+    fault: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct CtrlBalanceBody {
+    balance_usd: f64,
+}
+
+#[derive(Debug, Deserialize)]
+struct CtrlProductBody {
+    product_id: String,
+    wholesale_vnd: Option<i64>,
+    stock: Option<i64>,
+    enabled: Option<bool>,
+    available: Option<bool>,
+}
+
+#[derive(Debug, Deserialize)]
+struct CtrlGoneBody {
+    gone: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct CtrlReviewBody {
+    action: String,
+    reject_reason: Option<String>,
+}
+
+async fn ctrl_get_state(State(state): State<SharedMockResellState>) -> Response {
+    let data = state.read().await;
+    (StatusCode::OK, Json(data.snapshot("/api/v1/resell-api"))).into_response()
+}
+
+async fn ctrl_order_fault(
+    State(state): State<SharedMockResellState>,
+    Json(body): Json<CtrlFaultBody>,
+) -> Response {
+    let mut data = state.write().await;
+    if body.fault.eq_ignore_ascii_case("clear") {
+        data.order_faults.clear();
+    } else if let Some(f) = parse_order_fault(&body.fault) {
+        data.order_faults.push_back(f);
+    } else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Mã lỗi đơn hàng không hợp lệ" })),
+        )
+            .into_response();
+    }
+    (StatusCode::OK, Json(data.snapshot("/api/v1/resell-api"))).into_response()
+}
+
+async fn ctrl_refund_fault(
+    State(state): State<SharedMockResellState>,
+    Json(body): Json<CtrlFaultBody>,
+) -> Response {
+    let mut data = state.write().await;
+    if body.fault.eq_ignore_ascii_case("clear") {
+        data.refund_faults.clear();
+    } else if let Some(f) = parse_refund_fault(&body.fault) {
+        data.refund_faults.push_back(f);
+    } else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Mã lỗi hoàn tiền không hợp lệ" })),
+        )
+            .into_response();
+    }
+    (StatusCode::OK, Json(data.snapshot("/api/v1/resell-api"))).into_response()
+}
+
+async fn ctrl_set_balance(
+    State(state): State<SharedMockResellState>,
+    Json(body): Json<CtrlBalanceBody>,
+) -> Response {
+    if !body.balance_usd.is_finite() || body.balance_usd < 0.0 {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "balance_usd phải >= 0" })),
+        )
+            .into_response();
+    }
+    let mut data = state.write().await;
+    data.balance_usd = round8(body.balance_usd);
+    (StatusCode::OK, Json(data.snapshot("/api/v1/resell-api"))).into_response()
+}
+
+async fn ctrl_update_product(
+    State(state): State<SharedMockResellState>,
+    Json(body): Json<CtrlProductBody>,
+) -> Response {
+    let mut data = state.write().await;
+    let Some(prod) = data
+        .products
+        .iter_mut()
+        .find(|p| p.canonical_id() == body.product_id)
+    else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Không tìm thấy gói khóa" })),
+        )
+            .into_response();
+    };
+    if let Some(w) = body.wholesale_vnd {
+        if w > 0 {
+            prod.wholesale_vnd = w;
+        }
+    }
+    if let Some(s) = body.stock {
+        prod.stock = s.max(0);
+        if body.available.is_none() {
+            prod.available = prod.stock > 0;
+        }
+    }
+    if let Some(e) = body.enabled {
+        prod.enabled = e;
+    }
+    if let Some(a) = body.available {
+        prod.available = a;
+    }
+    (StatusCode::OK, Json(data.snapshot("/api/v1/resell-api"))).into_response()
+}
+
+async fn ctrl_toggle_gone(
+    State(state): State<SharedMockResellState>,
+    Path(id): Path<String>,
+    Json(body): Json<CtrlGoneBody>,
+) -> Response {
+    let mut data = state.write().await;
+    let req_id = data
+        .orders
+        .iter()
+        .find(|o| o.id == id || o.request_id == id)
+        .map(|o| (o.id.clone(), o.request_id.clone()));
+    if body.gone {
+        data.gone_orders.insert(id.clone());
+        if let Some((oid, rid)) = req_id {
+            data.gone_orders.insert(oid);
+            data.gone_orders.insert(rid);
+        }
+    } else {
+        data.gone_orders.remove(&id);
+        if let Some((oid, rid)) = req_id {
+            data.gone_orders.remove(&oid);
+            data.gone_orders.remove(&rid);
+        }
+    }
+    (StatusCode::OK, Json(data.snapshot("/api/v1/resell-api"))).into_response()
+}
+
+async fn ctrl_review_refund(
+    State(state): State<SharedMockResellState>,
+    Path(id): Path<String>,
+    Json(body): Json<CtrlReviewBody>,
+) -> Response {
+    let approve = match body.action.trim().to_ascii_lowercase().as_str() {
+        "approve" => true,
+        "reject" => false,
+        _ => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": "action phải là approve hoặc reject" })),
+            )
+                .into_response();
+        }
+    };
+    let mut data = state.write().await;
+    match data.resolve_pending_refund(&id, approve, body.reject_reason) {
+        Ok(item) => (
+            StatusCode::OK,
+            Json(json!({
+                "refund": item,
+                "state": data.snapshot("/api/v1/resell-api")
+            })),
+        )
+            .into_response(),
+        Err(msg) => (StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))).into_response(),
+    }
+}
+
+async fn ctrl_reset(State(state): State<SharedMockResellState>) -> Response {
+    let mut data = state.write().await;
+    data.reset();
+    (StatusCode::OK, Json(data.snapshot("/api/v1/resell-api"))).into_response()
 }
 
 fn check_auth(headers: &HeaderMap, expected_token: &str) -> Result<(), Response> {

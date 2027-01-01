@@ -114,7 +114,8 @@ export function BrandMark({ compact = false, className }: BrandMarkProps) {
         width={391}
         height={160}
         unoptimized
-        priority
+        loading="eager"
+        decoding="async"
         className={cn(heightClass, "object-contain dark:hidden")}
       />
       <Image
@@ -123,7 +124,8 @@ export function BrandMark({ compact = false, className }: BrandMarkProps) {
         width={391}
         height={160}
         unoptimized
-        priority
+        loading="eager"
+        decoding="async"
         className={cn("hidden", heightClass, "object-contain dark:block")}
       />
     </span>

@@ -332,7 +332,96 @@ export default function MyKeysPage() {
             )}
           </Card>
         ) : (
-          <Card className="overflow-hidden rounded-xl border border-border bg-card py-0 ring-0">
+          <>
+            {/* Mobile Key Cards (< md) */}
+            <div className="space-y-3 md:hidden">
+              {filteredItems.map((item) => {
+                const isShown = Boolean(revealed[item.id]);
+                return (
+                  <Card
+                    key={item.id}
+                    className="rounded-xl border border-border bg-card p-4 space-y-3 ring-0"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground">
+                          {item.product_name}
+                        </p>
+                        <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+                          {formatMillions(item.millions)} · {item.validity_days} ngày
+                        </p>
+                      </div>
+                      <StatusIndicator
+                        label={item.status === "active" ? "Sẵn sàng" : item.status}
+                        tone="positive"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-secondary/40 px-3 py-2">
+                      <code className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">
+                        {isShown ? item.key_value : item.masked_key}
+                      </code>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-10 text-muted-foreground hover:text-foreground"
+                          aria-pressed={isShown}
+                          aria-label={isShown ? "Ẩn khóa API" : "Hiện khóa API"}
+                          onClick={() =>
+                            setRevealed((prev) => ({
+                              ...prev,
+                              [item.id]: !prev[item.id],
+                            }))
+                          }
+                        >
+                          {isShown ? (
+                            <EyeOff className="size-4" strokeWidth={1.5} />
+                          ) : (
+                            <Eye className="size-4" strokeWidth={1.5} />
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-10 text-muted-foreground hover:text-foreground"
+                          aria-label="Sao chép khóa API"
+                          onClick={() =>
+                            void handleCopyKey(item.id, item.key_value)
+                          }
+                        >
+                          {copiedId === item.id ? (
+                            <Check
+                              className="size-4 text-positive"
+                              strokeWidth={1.5}
+                            />
+                          ) : (
+                            <Copy className="size-4" strokeWidth={1.5} />
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <Link
+                        href={`/orders/${encodeURIComponent(item.order_code)}`}
+                        className="font-mono text-primary hover:underline underline-offset-4"
+                      >
+                        {item.order_code}
+                      </Link>
+                      <span className="font-mono tabular-nums text-muted-foreground">
+                        {formatDateTime(item.delivered_at)}
+                      </span>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+
+            {/* Desktop Key Table (>= md) */}
+            <Card className="hidden md:block overflow-hidden rounded-xl border border-border bg-card py-0 ring-0">
             <Table aria-label="Danh sách khóa API đã giao">
               <TableHeader>
                 <TableRow className="bg-secondary/30 hover:bg-secondary/30">
@@ -428,6 +517,7 @@ export default function MyKeysPage() {
               </TableBody>
             </Table>
           </Card>
+          </>
         )}
       </div>
     </AppShell>

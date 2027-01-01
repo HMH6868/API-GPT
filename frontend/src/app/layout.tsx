@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
 import { Providers } from "@/components/providers";
 import "./globals.css";
@@ -21,6 +21,16 @@ export const metadata: Metadata = {
   title: "EmpireX × GPT — Cổng cung cấp khóa API GPT",
   description:
     "Nền tảng phân phối và quản trị khóa API GPT kết nối InfinityAPI Resell cho khách hàng cuối và đại lý.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#212121" },
+  ],
 };
 
 export default function RootLayout({

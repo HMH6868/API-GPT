@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   ArrowRight,
   BookOpen,
@@ -24,9 +25,23 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AppShell } from "@/components/app-shell";
-import { CustomerUsageChart } from "@/components/customer-usage-chart";
-import { QuoteDialog } from "@/components/quote-dialog";
 import { StatusIndicator, getOrderStatusMeta } from "@/components/status-badge";
+
+const CustomerUsageChart = dynamic(
+  () =>
+    import("@/components/customer-usage-chart").then(
+      (m) => m.CustomerUsageChart
+    ),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-[240px] w-full rounded-lg" />,
+  }
+);
+
+const QuoteDialog = dynamic(
+  () => import("@/components/quote-dialog").then((m) => m.QuoteDialog),
+  { ssr: false }
+);
 import { useApp } from "@/components/providers";
 import { getMyDashboard, getProducts } from "@/lib/api";
 import {
@@ -428,7 +443,7 @@ export default function ConsoleOverviewPage() {
         </div>
 
         {/* Bottom 2/3 + 1/3 Row */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="deferred-section grid grid-cols-1 gap-5 lg:grid-cols-12">
           <Card className="rounded-xl border border-border bg-card py-0 ring-0 lg:col-span-8 xl:col-span-9">
             <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border p-5">
               <div>
@@ -626,13 +641,15 @@ export default function ConsoleOverviewPage() {
         </div>
       </div>
 
-      <QuoteDialog
-        key={`${quoteProductTarget?.product_id || quoteProductTarget?.id || "none"}-${quoteOpen ? "open" : "closed"}`}
-        product={quoteProductTarget}
-        initialQuantity={1}
-        open={quoteOpen}
-        onOpenChange={setQuoteOpen}
-      />
+      {quoteOpen && (
+        <QuoteDialog
+          key={`${quoteProductTarget?.product_id || quoteProductTarget?.id || "none"}-open`}
+          product={quoteProductTarget}
+          initialQuantity={1}
+          open={quoteOpen}
+          onOpenChange={setQuoteOpen}
+        />
+      )}
     </AppShell>
   );
 }

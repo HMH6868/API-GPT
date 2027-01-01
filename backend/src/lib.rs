@@ -17,6 +17,7 @@ use axum::http::{HeaderValue, Method, Request};
 use axum::routing::{get, patch, post, put};
 use axum::Router;
 use sqlx::SqlitePool;
+use tower_http::compression::CompressionLayer;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
@@ -199,6 +200,37 @@ pub fn build_app(state: AppState) -> Router {
             "/api/admin/refunds/{request_id}/reconcile",
             post(routes::admin::reconcile_refund),
         )
+        // Admin Interactive Mock Lab controls (404 when RESELL_MOCK_MODE=false)
+        .route("/api/admin/mock/state", get(routes::mock_admin::get_mock_state))
+        .route(
+            "/api/admin/mock/order-fault",
+            post(routes::mock_admin::queue_order_fault),
+        )
+        .route(
+            "/api/admin/mock/refund-fault",
+            post(routes::mock_admin::queue_refund_fault),
+        )
+        .route(
+            "/api/admin/mock/balance",
+            post(routes::mock_admin::set_mock_balance),
+        )
+        .route(
+            "/api/admin/mock/product",
+            post(routes::mock_admin::update_mock_product),
+        )
+        .route(
+            "/api/admin/mock/orders/{id}/gone",
+            post(routes::mock_admin::toggle_mock_order_gone),
+        )
+        .route(
+            "/api/admin/mock/refunds/{id}/review",
+            post(routes::mock_admin::review_mock_refund),
+        )
+        .route(
+            "/api/admin/mock/reset",
+            post(routes::mock_admin::reset_mock_state),
+        )
+        .layer(CompressionLayer::new())
         .layer(cors)
         .layer(
             TraceLayer::new_for_http().make_span_with(|request: &Request<_>| {

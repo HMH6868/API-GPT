@@ -8,10 +8,10 @@ import React, {
   useMemo,
   useState,
 } from "react";
+import dynamic from "next/dynamic";
 import { ThemeProvider } from "next-themes";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
-import { AuthDialog } from "@/components/auth-dialog";
 import {
   getAdminBalance,
   getCart,
@@ -19,6 +19,11 @@ import {
   getMe,
   logout as apiLogout,
 } from "@/lib/api";
+
+const AuthDialog = dynamic(
+  () => import("@/components/auth-dialog").then((m) => m.AuthDialog),
+  { ssr: false }
+);
 import type {
   CartResponse,
   HealthResponse,
@@ -99,11 +104,11 @@ function AppStateProvider({ children }: { children: React.ReactNode }) {
       const me = await getMe();
       setUser(me);
       if (me) {
-        await refreshCart();
         if (me.role === "admin") {
-          await refreshAdminBalance();
+          await Promise.allSettled([refreshCart(), refreshAdminBalance()]);
         } else {
           setAdminBalance(null);
+          await refreshCart();
         }
       } else {
         setCart(EMPTY_CART);
@@ -135,39 +140,30 @@ function AppStateProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     (async () => {
       try {
-        const h = await getHealth();
-        if (active) setHealth(h);
-      } catch {
-        // Backend may not be online during static preview
-      }
-      try {
-        const me = await getMe();
+        const [healthRes, meRes] = await Promise.allSettled([
+          getHealth(),
+          getMe(),
+        ]);
         if (!active) return;
-        setUser(me);
-        if (me) {
-          try {
-            const cartData = await getCart();
-            if (active) setCart(cartData);
-          } catch {
-            if (active) setCart(EMPTY_CART);
-          }
-          if (me.role === "admin") {
-            try {
-              const bal = await getAdminBalance();
-              if (active) setAdminBalance(bal);
-            } catch {
-              if (active) setAdminBalance(null);
-            }
-          } else {
-            setAdminBalance(null);
-          }
-        } else {
-          setCart(EMPTY_CART);
-          setAdminBalance(null);
+
+        if (healthRes.status === "fulfilled") {
+          setHealth(healthRes.value);
         }
-      } catch {
-        if (active) {
-          setUser(null);
+
+        const me = meRes.status === "fulfilled" ? meRes.value : null;
+        setUser(me);
+
+        if (me) {
+          const [cartRes, balRes] = await Promise.allSettled([
+            getCart(),
+            me.role === "admin"
+              ? getAdminBalance()
+              : Promise.resolve<ResellBalance | null>(null),
+          ]);
+          if (!active) return;
+          setCart(cartRes.status === "fulfilled" ? cartRes.value : EMPTY_CART);
+          setAdminBalance(balRes.status === "fulfilled" ? balRes.value : null);
+        } else {
           setCart(EMPTY_CART);
           setAdminBalance(null);
         }
@@ -217,15 +213,17 @@ function AppStateProvider({ children }: { children: React.ReactNode }) {
   return (
     <AppContext.Provider value={value}>
       {children}
-      <AuthDialog
-        open={authDialogOpen}
-        onOpenChange={setAuthDialogOpen}
-        defaultTab={authDialogTab}
-        nextPath={authNextPath}
-        instanceKey={authDialogKey}
-        health={health}
-        refreshUser={refreshUser}
-      />
+      {authDialogOpen && (
+        <AuthDialog
+          open={authDialogOpen}
+          onOpenChange={setAuthDialogOpen}
+          defaultTab={authDialogTab}
+          nextPath={authNextPath}
+          instanceKey={authDialogKey}
+          health={health}
+          refreshUser={refreshUser}
+        />
+      )}
     </AppContext.Provider>
   );
 }

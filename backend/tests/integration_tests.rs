@@ -2015,3 +2015,112 @@ async fn test_20_production_hardening_and_admin_bootstrap() {
         vec![("boss@empirex.org".to_string(), "admin".to_string())]
     );
 }
+
+#[tokio::test]
+async fn test_21_mock_admin_controls_and_review_refund_resolution() {
+    let h = TestHarness::new().await;
+    let (_, customer_cookie) = h.login(DEMO_CUSTOMER_EMAIL, DEMO_CUSTOMER_PASSWORD).await;
+    let (_, admin_cookie) = h.login(DEMO_ADMIN_EMAIL, DEMO_ADMIN_PASSWORD).await;
+
+    // Customer cannot access /api/admin/mock/state -> 403
+    let (st, _, _) = h
+        .send(Method::GET, "/api/admin/mock/state", Some(&customer_cookie), None)
+        .await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
+
+    // Admin fetches live mock state
+    let (st, _, state) = h
+        .send(Method::GET, "/api/admin/mock/state", Some(&admin_cookie), None)
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(state["balance_usd"].as_f64().unwrap() > 0.0);
+    assert!(state["products"].as_array().unwrap().len() >= 5);
+
+    // Queue an order fault and verify snapshot lists it, then clear
+    let (st, _, after_fault) = h
+        .send(
+            Method::POST,
+            "/api/admin/mock/order-fault",
+            Some(&admin_cookie),
+            Some(json!({ "fault": "price_changed" })),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(after_fault["queued_order_faults"].as_array().unwrap().len(), 1);
+
+    let (st, _, after_clear) = h
+        .send(
+            Method::POST,
+            "/api/admin/mock/order-fault",
+            Some(&admin_cookie),
+            Some(json!({ "fault": "clear" })),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(after_clear["queued_order_faults"].as_array().unwrap().len(), 0);
+
+    // Adjust mock wallet balance to $10.00
+    let (st, _, after_bal) = h
+        .send(
+            Method::POST,
+            "/api/admin/mock/balance",
+            Some(&admin_cookie),
+            Some(json!({ "balance_usd": 10.0 })),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert!((after_bal["balance_usd"].as_f64().unwrap() - 10.0).abs() < 1e-6);
+
+    // Submit a review-mode refund (seeded key 9007199254740994), then approve it via mock control
+    let (st, _, quote) = h
+        .send(
+            Method::GET,
+            "/api/admin/keys/9007199254740994",
+            Some(&admin_cookie),
+            None,
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(quote["mode"], "review");
+
+    let (st, _, created_ref) = h
+        .send(
+            Method::POST,
+            "/api/admin/refunds",
+            Some(&admin_cookie),
+            Some(json!({
+                "key_id": "9007199254740994",
+                "expected_tokens_used": quote["tokens_used"],
+                "expected_refund_vnd": quote["refund_vnd"],
+                "expected_mode": "review",
+                "reason": "Kiểm thử duyệt hoàn tiền review qua Mock Lab",
+                "confirmed": true
+            })),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    let refund_id = created_ref["refund"]["refund_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(created_ref["refund"]["status"], "pending");
+
+    let (st, _, approved) = h
+        .send(
+            Method::POST,
+            &format!("/api/admin/mock/refunds/{refund_id}/review"),
+            Some(&admin_cookie),
+            Some(json!({ "action": "approve" })),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(approved["refund"]["status"], "approved");
+    assert!(approved["state"]["balance_usd"].as_f64().unwrap() > 10.0);
+
+    // Reset restores seeded balance
+    let (st, _, reset_state) = h
+        .send(Method::POST, "/api/admin/mock/reset", Some(&admin_cookie), None)
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(reset_state["balance_usd"].as_f64().unwrap() > 100.0);
+}

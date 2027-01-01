@@ -58,7 +58,15 @@ function CheckoutInner() {
   const directProductId = searchParams.get("product_id");
   const directQtyRaw = searchParams.get("quantity");
 
-  const { user, authLoading, health, cart, refreshCart, openAuthDialog } = useApp();
+  const {
+    user,
+    authLoading,
+    health,
+    cart,
+    refreshCart,
+    refreshAdminBalance,
+    openAuthDialog,
+  } = useApp();
 
   const [lines, setLines] = useState<QuoteLine[]>([]);
   const [quoting, setQuoting] = useState(true);
@@ -212,6 +220,9 @@ function CheckoutInner() {
       setCreatedOrders((prev) =>
         prev.map((o) => (o.order_code === orderCode ? updated : o))
       );
+      if (user?.role === "admin") {
+        void refreshAdminBalance();
+      }
       toast.success(`Đơn ${orderCode} đã cập nhật trạng thái thanh toán`);
       if (updated.status === "delivered") {
         router.push(`/orders/${encodeURIComponent(orderCode)}`);

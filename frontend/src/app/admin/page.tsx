@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   AlertCircle,
   ArrowRight,
@@ -18,8 +19,17 @@ import {
 } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { RevenueChart } from "@/components/admin/revenue-chart";
 import { StatusIndicator, getOrderStatusMeta } from "@/components/status-badge";
+import { useApp } from "@/components/providers";
+
+const RevenueChart = dynamic(
+  () =>
+    import("@/components/admin/revenue-chart").then((m) => m.RevenueChart),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-[280px] w-full rounded-lg" />,
+  }
+);
 import { ApiError, getAdminOverview } from "@/lib/api";
 import {
   formatDateTime,
@@ -30,16 +40,18 @@ import {
 import type { AdminOverviewResponse } from "@/lib/types";
 
 export default function AdminOverviewPage() {
+  const { refreshAdminBalance } = useApp();
   const [data, setData] = useState<AdminOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadOverview() {
+  const loadOverview = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const res = await getAdminOverview();
       setData(res);
+      void refreshAdminBalance();
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -49,7 +61,7 @@ export default function AdminOverviewPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [refreshAdminBalance]);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,7 +74,7 @@ export default function AdminOverviewPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadOverview]);
 
   return (
     <div className="space-y-6">
